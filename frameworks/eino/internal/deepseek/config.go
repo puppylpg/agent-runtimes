@@ -1,4 +1,4 @@
-// Package deepseek 让两个 CLI 共用一套模型配置。它放在 internal 下，供演示程序内部使用。
+// Package deepseek 让三个 CLI 共用一套模型配置。它放在 internal 下，供演示程序内部使用。
 package deepseek
 
 import (

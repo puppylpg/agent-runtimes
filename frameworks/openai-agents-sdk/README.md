@@ -1,71 +1,68 @@
-# OpenAI Agents SDK：Python 订单助手
+# OpenAI Agents SDK 订单助手
 
-依赖名是 `openai-agents`，代码里用 `from agents import ...` 导入。示例用它的 `Agent`、`function_tool` 和 `Runner` 演示 Agent 的定义、工具调用与最终回答。工具执行和下一轮模型调用由 SDK 管理。
+这个项目有两个不同的 SDK。第三方包 [`openai-agents`](./pyproject.toml) 提供模型、工具和内置 Runner，导入名为 `agents`。我们在 [`order_sdk/`](./order_sdk/) 里写的订单 SDK 把这些组件封装成业务方能直接调用的 `ask()`。
 
-本项目与其他示例读取同一份 [`../../shared/orders.json`](../../shared/orders.json) 和 [`../../shared/scenario.json`](../../shared/scenario.json)：查询 DEMO-1001、DEMO-1002，说明商品、金额和状态，合计 **428 元**。订单均为虚构数据，金额存储单位为分。运行时保留仓库中的 `shared` 目录。
+## 用同一个问题对照三种写法
 
-本例归入 [`frameworks/`](../README.md)：OpenAI Agents SDK 虽然名称包含 SDK，但提供 Agent 定义、工具注册和运行循环等框架能力，本例演示如何用它构建订单助手。以下 `cd` 命令从仓库根目录执行。
-
-## 运行
-
-需要 Python 3.11–3.14 和 [uv](https://docs.astral.sh/uv/)。本项目通过 `.python-version` 选择 Python 3.12，`uv.lock` 锁定依赖。
+需要 [uv](https://docs.astral.sh/uv/)，本项目固定使用 Python 3.12。先从仓库根目录进入子项目。执行下面的命令不需要 API Key。
 
 ```bash
 cd frameworks/openai-agents-sdk
 uv sync --locked
+
+uv run --locked python -m framework.main --check
+uv run --locked python -m preset.main --check
+uv run --locked python -m demo.main --check
 ```
 
-在已导出 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL`、`DEEPSEEK_BASE_URL` 的 zsh 终端中运行以下命令。配置和其他项目共用，详见[根 README](../../README.md)。
+| 想了解什么 | 入口 | 建议打断点的位置 |
+| --- | --- | --- |
+| 如何自己写 Agent Loop | [framework/main.py](./framework/main.py) | [framework/loop.py](./framework/loop.py) 的 `model.get_response` 和 `history.append` |
+| Runner 帮我做了什么 | [preset/main.py](./preset/main.py) | [preset/agent.py](./preset/agent.py) 的 `Runner.run` |
+| 怎么给业务方一个问答接口 | [demo/main.py](./demo/main.py) | [order_sdk/client.py](./order_sdk/client.py) 的 `ask`，沿着调用进入 `run_loop` |
+
+原来的 `uv run --locked python main.py` 仍然走内置 Runner。用 IDE 调试新入口时，工作目录选 `frameworks/openai-agents-sdk`，解释器选该目录的 `.venv/bin/python`，按模块名启动，例如 `framework.main`，程序参数填 `--check`。
+
+### 手写循环如何处理两次同名调用
+
+两个循环共用 [模型和工具](./framework/components.py)。`@function_tool` 根据签名生成参数定义，`get_order` 调用[共享查询函数](../../shared/orders.py) 并返回 JSON 文本。模型的第一条回复可以要求同时查询 DEMO-1001 和 DEMO-1002。
+
+1. 在 [手写循环](./framework/loop.py) 中看 `response.output`。只要还有 `function_call`，即使同一条回复里有文字，也要先处理工具。
+2. `response.to_input_items()` 保留模型的调用记录。应用逐个检查工具名和调用 ID，再通过 `tool.on_invoke_tool` 执行本地函数。
+3. `ItemHelpers.tool_call_output_item` 把结果和对应的调用 ID 放在一起。再次调用模型时，`OpenAIChatCompletionsModel` 将 SDK 内部的这些消息转换为 Chat Completions 的 `assistant` 和 `tool` 消息。
+4. 当回复只剩最终文本时返回。连续 6 轮没有得到回答就报错。这个示例只处理文本和一个只读函数工具。
+
+对照 [内置循环](./preset/agent.py)，应用只需声明 `Agent` 并调用 `Runner.run`。框架负责上面的调度过程。两种写法都关闭了额外的跟踪上传和 DeepSeek 思考模式。
+
+### 业务方拿到什么
+
+[业务 demo](./demo/main.py) 通过订单 SDK 发起独立问答。客户端在退出 `async with` 时关闭连接，连续调用 `ask` 时各自维护历史和工具记录。
+
+```python
+from order_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest
+
+async def query(question: str):
+    async with OrderAgentClient(OrderAgentConfig.from_env()) as client:
+        result = await client.ask(OrderRequest(question=question))
+        return result.answer, result.tool_calls
+```
+
+[OrderResult](./order_sdk/models.py) 的 `answer` 是给用户的文本，`tool_calls` 保存订单号与真实的查询结果。业务代码可以直接读取 `lookup.result["totalAmountCents"]`。若订单不存在或格式不正确，先处理 `lookup.result["error"]`。若模型明确报告输出被截断，客户端会拒绝这份不完整的回答。
+
+## 离线检查与实际提问
+
+[`--check`](./checks.py) 在发送网络请求前模拟模型回复，保留三个入口各自的调用链。检查会核对下一轮的原始调用与结果、订单合计 **428 元**、未知订单和非法编号。另有[单元测试](./test_loop.py)覆盖模型轮数上限、截断回复、关闭后的客户端和连续提问之间的隔离。
 
 ```bash
-# 默认场景
-uv run --locked python main.py
-
-# 自定义问题
-uv run --locked python main.py "查询 DEMO-1001 的商品和状态"
-
-# 工具返回订单不存在，由 Agent 向用户说明
-uv run --locked python main.py "查询 DEMO-9999"
+uv run --locked python -m unittest discover -v
 ```
 
-[共享配置](../../shared/deepseek_config.py) 默认使用 `deepseek-flash` 和 `https://api.deepseek.com`。本例用 `OpenAIChatCompletionsModel` 连接 DeepSeek，在 `ModelSettings.extra_body` 里关闭思考模式，避免工具调用后需要额外回传 `reasoning_content`。真实请求由 DeepSeek 计费。
-
-## 看代码
-
-- [`shared/orders.py`](../../shared/orders.py) 实现校验和订单查询，返回 Python 字典。所有 Python 示例都用这一份业务规则。
-- [`agent.py`](./agent.py) 用 `@function_tool` 注册工具，把共享函数的结果序列化为 JSON。再用 `Agent(...)` 绑定提示词、模型和工具，由 `Runner.run(..., max_turns=6)` 执行完整的 Agent 循环。
-- [`main.py`](./main.py)：读取配置和问题，调用 Agent，展示工具调用、工具结果与最终回答；失败以非零状态码退出。
-
-CLI 会在工具执行时打印日志，最终回答完成后统一展示，未实现逐 token 输出。每次命令都是独立调用，不续接历史会话。最多 6 轮模型调用不等于费用上限。
-
-输出结构示意（具体回答由模型生成）：
-
-```text
-[调用工具] get_order {"orderId": "DEMO-1001"}
-[工具结果] {"isDemo": true, ...}
-[调用工具] get_order {"orderId": "DEMO-1002"}
-[工具结果] {"isDemo": true, ...}
-
-[最终回答]
-DEMO-1001：机械键盘，299 元，待发货。
-DEMO-1002：无线鼠标，129 元，已发货。
-两笔演示订单合计 428 元。
-```
-
-## 无 Key 检查
+按[根 README](../../README.md) 导出 DeepSeek 环境变量，去掉 `--check` 即可真实调用，按模型服务规则计费。默认问题和两笔虚构订单分别见[场景](../../shared/scenario.json)与[数据](../../shared/orders.json)。
 
 ```bash
-uv run --locked python main.py --help
-uv run --locked python main.py --check
-uv run --locked python -m compileall -q main.py agent.py
+uv run --locked python -m framework.main
+uv run --locked python -m preset.main "查询 DEMO-1001 的商品和状态"
+uv run --locked python -m demo.main "查询 DEMO-9999"
 ```
 
-`--check` 直接执行 SDK 包装后的本地工具，验证两笔订单、合计金额、未知订单和非法格式，不读取 `.env`、不调用模型。检查通过不能证明 API Key、网络或真实模型调用可用。
-
-## 官方资料
-
-- [Agents SDK Quickstart](https://openai.github.io/openai-agents-python/quickstart/)
-- [Function tools](https://openai.github.io/openai-agents-python/tools/)
-- [模型和兼容服务](https://openai.github.io/openai-agents-python/models/)
-- [Tracing 配置](https://openai.github.io/openai-agents-python/config/)
-- [DeepSeek Chat Completions](https://api-docs.deepseek.com/zh-cn/)
+进一步阅读 [Runner 的执行循环](https://openai.github.io/openai-agents-python/running_agents/#the-agent-loop)、[Function tools](https://openai.github.io/openai-agents-python/tools/) 和[模型适配器](https://openai.github.io/openai-agents-python/models/)。

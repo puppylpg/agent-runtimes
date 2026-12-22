@@ -1,23 +1,23 @@
 """自有 SDK 的配置、请求、结果和错误契约，不暴露框架消息。"""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import math
 from pathlib import Path
-from typing import Any, Literal
 from urllib.parse import urlparse
 
-from shared.deepseek_config import DEFAULT_BASE_URL, DEFAULT_MODEL, load_deepseek
+from shared.deepseek_config import DEFAULT_BASE_URL, DEFAULT_MODEL, DeepSeekConfig, load_deepseek
 from shared.orders import SHARED_DIR
+
+from framework.components import ToolEvent
 
 
 @dataclass(frozen=True)
-class OrderAgentConfig:
-    # repr=False 只隐藏对象默认打印时的凭证。记录日志时也要避免把配置整体序列化。
-    api_key: str = field(repr=False)
+class OrderAgentConfig(DeepSeekConfig):
+    # 继承 DeepSeekConfig 中 repr=False 的 api_key，默认打印配置时隐藏密钥。
     model: str = DEFAULT_MODEL
     base_url: str = DEFAULT_BASE_URL
-    # 分别限制 ReAct 迭代次数、单次 HTTP 请求的超时，以及整个问答的耗时。
+    # 分别限制模型调用轮数、单次 HTTP 请求的超时，以及整个问答的耗时。
     max_iters: int = 6
     request_timeout: float = 60.0
     run_timeout: float = 180.0
@@ -52,15 +52,6 @@ class OrderRequest:
     def __post_init__(self) -> None:
         if not isinstance(self.question, str) or not self.question.strip():
             raise ValueError("question 必须是非空字符串。")
-
-
-@dataclass(frozen=True)
-class ToolEvent:
-    # started 时只有参数，completed 时 result 中才有查询结果或业务错误。
-    phase: Literal["started", "completed"]
-    name: str
-    arguments: dict[str, Any]
-    result: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

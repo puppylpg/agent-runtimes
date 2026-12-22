@@ -1,54 +1,70 @@
 # Google ADK + DeepSeek 订单查询助手
 
-这个示例用 Google ADK 的 `Agent` 定义角色、`FunctionTool` 注册订单工具、`Runner` 管理工具调用循环。模型通过 ADK 自带的 `OpenAILlm` 连接到 DeepSeek 的 Chat Completions 接口。
+用同一个问题对照三种写法。模型一次请求查询两笔订单后，谁执行工具、把结果交回模型并判断问答结束？手写版在 Python 里逐步完成这些工作，预置版交给 ADK 的 `Runner`，业务 demo 只调用封装好的订单 SDK。
 
-默认问题、系统提示词和订单数据来自共享的 [scenario.json](../../shared/scenario.json) 和 [orders.json](../../shared/orders.json)。两笔演示订单分别是机械键盘 299 元、无线鼠标 129 元，合计 **428 元**。
+三个入口共用[订单查询函数](../../shared/orders.py)、[提示词](../../shared/scenario.json)和[演示数据](../../shared/orders.json)。机械键盘 299 元，无线鼠标 129 元，合计 **428 元**。
 
-## 先运行离线检查
+## 先离线跑一遍
 
-从仓库根目录执行以下命令。项目通过 [uv](https://docs.astral.sh/uv/) 选择 Python 3.12 并安装锁定的依赖。
+从仓库根目录进入子项目，用 [uv](https://docs.astral.sh/uv/) 安装 Python 3.12 环境及锁定依赖。以下三个入口共用这个环境。
 
 ```bash
 cd frameworks/google-adk
 uv sync --locked
-uv run --locked python main.py --check
+
+uv run --locked python -m framework.main --check
+uv run --locked python -m preset.main --check
+uv run --locked python -m demo.main --check
 ```
 
-[checks.py](./checks.py) 用 `httpx.MockTransport` 在进程内模拟两轮模型响应，实际运行 ADK 和订单工具。它用虚构配置验证请求地址、模型名、鉴权和工具声明，再检查两笔订单、未知订单、非法订单号及最终合计。无需 API Key，也不会联网请求模型。
+[离线检查](./checks.py)用 `httpx.MockTransport` 模拟模型服务，保留 ADK 的消息转换和真实本地工具调用。第一轮模型同时请求四笔查询，覆盖两个有效订单、未知订单和非法订单号。第二轮检查每笔结果是否回到了原调用 ID，再计算合计。手写版和预置版都会拒绝因长度限制而截断的回答。手写版还验证了重复 ID 和模型调用上限，业务 demo 验证了 SDK 的结果、异常和连接释放。全程无需 API Key。
 
-## 用 zsh 中的 DeepSeek 配置运行
+## 对照四个目录
 
-程序通过 [共享配置](../../shared/deepseek_config.py) 读取启动进程继承的环境变量。如果已经在 `~/.zshrc` 中用 `export` 设置了这三个变量，打开新的 zsh 终端即可运行。项目不加载本地 `.env`。
+| 目录 | 从哪里读 | 谁负责执行 |
+| --- | --- | --- |
+| [framework/](./framework/) | [main.py](./framework/main.py) → [loop.py](./framework/loop.py) | 应用用 ADK 的模型、消息和工具自己写循环 |
+| [preset/](./preset/) | [main.py](./preset/main.py) → [agent.py](./preset/agent.py) | ADK 的 `Runner` 推进循环，入口订阅事件 |
+| [order_sdk/](./order_sdk/) | [client.py](./order_sdk/client.py) 和 [models.py](./order_sdk/models.py) | 订单 SDK 复用 `framework/` 的手写循环，管理连接、调用上限和结果转换 |
+| [demo/](./demo/) | [main.py](./demo/main.py) | 业务应用通过 `OrderAgentClient.ask()` 提问、展示答案和查询记录 |
 
-| 环境变量 | 用途 |
-| --- | --- |
-| `DEEPSEEK_API_KEY` | 真实调用必填 |
-| `DEEPSEEK_MODEL` | 模型名称，默认 `deepseek-flash` |
-| `DEEPSEEK_BASE_URL` | OpenAI 兼容 API 根地址，默认 `https://api.deepseek.com`。客户端会追加 `/chat/completions` |
+### 对照手写循环和内置 Runner
 
-在本目录执行以下命令，真实调用按所选模型服务的规则计费。
+在 [framework/loop.py](./framework/loop.py) 的 `run_order_agent` 里，可以按下面的顺序打断点。
 
-```bash
-uv run --locked python main.py
-uv run --locked python main.py "查询 DEMO-1001 的商品、金额和状态"
-uv run --locked python main.py "帮我查询 DEMO-9999"
-```
+1. `request.append_tools` 根据 `FunctionTool(get_order)` 生成工具说明，并把工具放进调度表。
+2. `OpenAILlm.generate_content_async` 返回模型回复。有工具请求时先保留整条回复，即使其中有“正在查询”这样的文字，也要继续执行。
+3. `tool.run_async` 逐个执行查询。模型可能两次调用同一个 `get_order`，每个 `FunctionResponse` 必须带回相应的调用 ID。
+4. 把工具结果追加到 `request.contents` 后再次请求模型。没有更多工具请求时，取最终文本返回。
 
-## 代码入口
+对照 [preset/agent.py](./preset/agent.py) 的 `runner.run_async`。这里把模型、工具和角色指令交给 `Agent`，再由 `Runner` 管理内存会话、执行工具和推进下一轮。[事件消费代码](./preset/main.py)只打印调用和结果，再通过 `is_final_response()` 提取答案。
 
-[main.py](./main.py) 创建指向 DeepSeek 的客户端，传给 [agent.py](./agent.py) 中的 ADK 模型适配器。
+### 封装成订单 SDK
+
+业务方只需要使用 [order_sdk](./order_sdk/__init__.py) 的公开接口。以下函数可放在异步应用里使用。
 
 ```python
-from shared.orders import SCENARIO, get_order
+from order_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest
 
-agent = Agent(
-    name="order_assistant",
-    model=OpenAILlm(model=model, client=client),
-    instruction=SCENARIO["systemPrompt"],
-    tools=[FunctionTool(get_order)],
-)
+
+async def query(question: str) -> str:
+    async with OrderAgentClient(OrderAgentConfig.from_env()) as client:
+        result = await client.ask(OrderRequest(question=question))
+        return result.answer
 ```
 
-`FunctionTool` 从 [共享函数 get_order](../../shared/orders.py) 的函数签名和文档生成工具定义。DeepSeek 返回工具调用请求后，ADK 执行本地查询，再把工具结果交给模型生成中文回答。终端显示工具调用、结果和最终回答。每次运行建立独立的内存会话，最多调用模型 6 次，单次 HTTP 请求超时为 60 秒。
+同一个 `async with` 内可以多次提问，复用模型连接。每个 `ask` 开启独立的问答，`result.tool_calls` 只包含本次查询记录。调用达到上限仍无答案时，业务方可以通过 `OrderAgentError.code == "limit"` 识别。该 SDK 是本地 Python 包，尚未独立发布。
 
-本项目锁定的 ADK 2.15.1 提供 [OpenAILlm](https://github.com/google/adk-python/blob/v2.15.1/src/google/adk/integrations/openai/_openai_llm.py)，可通过 `google-adk[openai]` 安装。该版本的适配器没有开放传递 `extra_body` 的参数，因此 [DeepSeekClient](./agent.py) 在发送 Chat Completions 请求时设置 `thinking={"type": "disabled"}`。这样多轮工具请求无需额外回传 `reasoning_content`。详见 [DeepSeek 工具调用说明](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/)。
+## 连接真实模型
+
+[共享配置](../../shared/deepseek_config.py)读取启动进程继承的环境变量。真实调用需要 `DEEPSEEK_API_KEY`，可选的 `DEEPSEEK_MODEL` 默认为 `deepseek-flash`，`DEEPSEEK_BASE_URL` 默认为 `https://api.deepseek.com`。程序不会自行加载 `.env`。在已导出这些变量的终端里执行以下命令，真实调用按模型服务的规则计费。
+
+```bash
+uv run --locked python -m framework.main
+uv run --locked python -m preset.main "查询 DEMO-1001 的商品、金额和状态"
+uv run --locked python -m demo.main "帮我查询 DEMO-9999"
+```
+
+三个入口都可省略问题或传入自定义问题。用 IDE 调试时，工作目录设为 `frameworks/google-adk`，解释器选该目录下的 `.venv/bin/python`，按模块名 `framework.main`、`preset.main` 或 `demo.main` 启动。原有的 [main.py](./main.py) 仍会启动 `preset.main`。
+
+三种方式都通过 ADK 2.15.1 的 [OpenAILlm](https://github.com/google/adk-python/blob/v2.15.1/src/google/adk/integrations/openai/_openai_llm.py) 使用 Chat Completions，默认最多调用模型 6 次，单次 HTTP 请求超时为 60 秒。由于这个版本的适配器没有直接开放 `extra_body` 参数，[DeepSeekClient](./framework/model.py) 在发送请求前关闭思考模式，多轮请求无需额外回传 `reasoning_content`。详见 [DeepSeek 工具调用说明](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/)。

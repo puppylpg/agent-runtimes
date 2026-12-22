@@ -28,15 +28,16 @@ func TestNewRequiresExplicitSharedDir(t *testing.T) {
 	}
 }
 
-func TestRunRejectsModelFailureAndEmptyAnswer(t *testing.T) {
+func TestRunRejectsModelFailureAndIncompleteAnswers(t *testing.T) {
 	// 用本机 HTTP 服务覆盖两层失败。服务端拒绝请求时应保留原因，
-	// 即使 HTTP 成功，只有空白内容的回答也不能算作成功。
+	// 即使 HTTP 成功，空白或截断的回答也不能算作成功。
 	for _, tc := range []struct {
 		name, body, wantError string
 		status                int
 	}{
 		{"model error", `{"error":{"message":"offline rejection","type":"invalid_request_error","code":"invalid_api_key"}}`, "offline rejection", http.StatusUnauthorized},
 		{"empty answer", `{"id":"offline","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"  "},"finish_reason":"stop"}]}`, "没有返回最终回答", http.StatusOK},
+		{"truncated answer", `{"id":"offline","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"两笔合计 42"},"finish_reason":"length"}]}`, "length", http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -49,9 +50,9 @@ func TestRunRejectsModelFailureAndEmptyAnswer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = client.Run(context.Background(), ordersdk.Request{})
-			if err == nil || !strings.Contains(err.Error(), tc.wantError) {
-				t.Fatalf("expected %q, got %v", tc.wantError, err)
+			response, err := client.Run(context.Background(), ordersdk.Request{})
+			if err == nil || !strings.Contains(err.Error(), tc.wantError) || response.Answer != "" {
+				t.Fatalf("expected %q with no answer, got %q, %v", tc.wantError, response.Answer, err)
 			}
 		})
 	}

@@ -1,4 +1,4 @@
-// Package check 为两个命令行入口提供离线检查，独立于公开 SDK。
+// Package check 为三个命令行入口提供离线检查，独立于公开 SDK。
 package check
 
 import (
@@ -8,8 +8,8 @@ import (
 	"io"
 	"sort"
 
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
 	"github.com/cloudwego/eino/components/tool"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
 )
 
 // Tool 模拟模型发出的 JSON 参数，直接走 Eino 工具的调用入口。
@@ -54,6 +54,6 @@ func Tool(ctx context.Context, orderTool tool.InvokableTool, orders map[string]o
 	if total != scenario.ExpectedTotalAmountCents {
 		return fmt.Errorf("订单合计 %d 分，场景期望 %d 分", total, scenario.ExpectedTotalAmountCents)
 	}
-	fmt.Fprintf(out, "[直接构建检查通过] 本地工具调度、错误路径、合计 %g 元；未调用模型。\n", float64(total)/100)
+	fmt.Fprintf(out, "[工具检查通过] 本地工具调度、错误路径、合计 %g 元，未调用模型。\n", float64(total)/100)
 	return nil
 }

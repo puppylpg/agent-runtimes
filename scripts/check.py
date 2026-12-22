@@ -7,6 +7,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 # 六个项目分别锁定依赖。每条命令在子项目目录运行，uv 才会选到相应的环境。
+python = ["uv", "run", "--locked", "--no-sync", "python"]
+modes = ("framework", "preset", "demo")
 python_projects = [
     "sdks/claude-sdk",
     "sdks/codex-sdk",
@@ -32,18 +34,22 @@ for project in python_projects:
     if not source_files:
         sys.exit(f"{project} 缺少 Python 源文件。")
     # compileall 发现语法错误，--check 再走各框架的工具注册和调用逻辑。
-    checks.append((project, ["uv", "run", "--locked", "--no-sync", "python", "-m", "compileall", "-q", *source_files]))
-    checks.append((project, ["uv", "run", "--locked", "--no-sync", "python", "main.py", "--check"]))
+    checks.append((project, [*python, "-m", "compileall", "-q", *source_files]))
+    if project.startswith("frameworks/"):
+        # 三个入口在同一环境运行，SDK 由业务 demo 通过公开接口调用。
+        for mode in modes:
+            checks.append((project, [*python, "-m", f"{mode}.main", "--check"]))
+    else:
+        checks.append((project, [*python, "main.py", "--check"]))
 
-# AgentScope 和 Eino 各有一个封装后的 SDK 消费入口，单独检查它们的请求和结果转换。
 checks.extend([
-    ("frameworks/agentscope", ["uv", "run", "--locked", "--no-sync", "python", "sdk_demo.py", "--check"]),
+    ("frameworks/openai-agents-sdk", [*python, "-m", "unittest", "discover"]),
     ("frameworks/eino", ["go", "vet", "./..."]),
     ("frameworks/eino", ["go", "build", "./..."]),
     ("frameworks/eino", ["go", "test", "./..."]),
-    ("frameworks/eino", ["go", "run", ".", "--check"]),
-    ("frameworks/eino", ["go", "run", "./examples/sdk", "--check"]),
 ])
+for mode in modes:
+    checks.append(("frameworks/eino", ["go", "run", f"./{mode}", "--check"]))
 
 # 即使用户在终端导出了真实 Key，离线检查的子进程也只使用示例内的测试配置。
 # 复制环境再删除变量，不影响当前终端后续的真实调用。

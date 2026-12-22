@@ -1,4 +1,4 @@
-// Package orderdemo 定义两个入口共用的订单数据、查询规则和 Eino 工具。
+// Package orderdemo 定义三个入口共用的订单数据、查询规则和 Eino 工具。
 package orderdemo
 
 import (
@@ -42,7 +42,7 @@ type OrderResult struct {
 	Message string `json:"message,omitempty"`
 }
 
-// Load 按调用方指定的目录读取共享数据。两个入口都在 Agent 运行前完成文件读取。
+// Load 按调用方指定的目录读取共享数据。三个入口都在 Agent 运行前完成文件读取。
 func Load(dir string) (map[string]Order, Scenario, error) {
 	var orders map[string]Order
 	var scenario Scenario

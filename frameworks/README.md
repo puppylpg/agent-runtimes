@@ -1,20 +1,51 @@
-# 用框架构建 Agent 与自有 SDK
+# 从框架组件到订单 SDK
 
-本目录存放用于构建 Agent 的开发框架：Eino、AgentScope、OpenAI Agents SDK 和 Google ADK。它们提供应用侧的模型、工具、Agent 和执行编排等构建能力，开发者可以直接构建 Agent / Harness，也可以将这些实现封装成自己的 Agent SDK。
+这里按[开发者能接手的工作](../README.md#为什么分成-framework-和-sdk)归类。四个框架都提供了可单独使用的模型和工具组件，也都能像 SDK 一样直接调用内置循环。
 
-OpenAI Agents SDK 和 Google ADK 按这一定位归入框架目录。SDK 或 ADK 的产品名称不决定分类；这里关注的是它们提供了哪些构建能力、开发者如何组织 Agent 的运行逻辑。Claude / Codex 这类接入已封装 Agent 运行能力的示例位于 [`sdks/`](../sdks/README.md)，完整分类依据见[根 README](../README.md)。
+假设模型一次要求查询两笔订单。谁调用两次 `get_order`？谁把结果交回模型？业务方需要知道工具调用的 ID 吗？四个项目用相同的任务展示三种写法，点表格里的文件就能对照源码。
 
-| 框架 | 直接构建入口 | 自有 SDK | 业务调用示例 |
-| --- | --- | --- | --- |
-| [OpenAI Agents SDK（Python）](./openai-agents-sdk/README.md) | `openai-agents-sdk/main.py` | 本例仅演示直接构建 | — |
-| [Google ADK（Python）](./google-adk/README.md) | `google-adk/main.py` | 本例仅演示直接构建 | — |
-| [Eino（Go）](./eino/README.md) | `eino/main.go` | `eino/ordersdk/` | `eino/examples/sdk/` |
-| [AgentScope（Python）](./agentscope/README.md) | `agentscope/main.py` | `agentscope/order_sdk/` | `agentscope/sdk_demo.py` |
+| 项目 | 自己写循环 | 用框架内置循环 | 封装订单 SDK | 业务方如何调用 |
+| --- | --- | --- | --- | --- |
+| [AgentScope](./agentscope/README.md) | [消息和 Toolkit](./agentscope/framework/loop.py) | [Agent.reply](./agentscope/preset/agent.py) | [OrderAgentClient](./agentscope/order_sdk/client.py) | [demo](./agentscope/demo/main.py) |
+| [OpenAI Agents SDK](./openai-agents-sdk/README.md) | [Model 和 FunctionTool](./openai-agents-sdk/framework/loop.py) | [Runner.run](./openai-agents-sdk/preset/agent.py) | [OrderAgentClient](./openai-agents-sdk/order_sdk/client.py) | [demo](./openai-agents-sdk/demo/main.py) |
+| [Google ADK](./google-adk/README.md) | [LlmRequest 和 FunctionTool](./google-adk/framework/loop.py) | [Runner.run_async](./google-adk/preset/agent.py) | [OrderAgentClient](./google-adk/order_sdk/client.py) | [demo](./google-adk/demo/main.py) |
+| [Eino](./eino/README.md) | [Generate 和 InvokableRun](./eino/framework/loop/loop.go) | [ChatModelAgent 和 Runner](./eino/preset/agent/agent.go) | [ordersdk.Client](./eino/ordersdk/client.go) | [demo](./eino/demo/app/app.go) |
 
-四个框架的六个入口都使用 DeepSeek 的 Chat Completions 接口。它们读取同一组 zsh 环境变量 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL`、`DEEPSEEK_BASE_URL`，官方根地址为 `https://api.deepseek.com`。详细说明见[根 README](../README.md)。
+## 三个入口，两个循环
 
-直接构建入口展示模型适配、工具注册、Agent 和执行循环。Eino 和 AgentScope 另外提供自有 SDK 版本，封装配置、请求和结果接口。业务方只需传入配置、提出问题并处理结果。
+```mermaid
+flowchart LR
+    A["framework 入口"] --> B["应用手写的循环"]
+    D["demo 业务调用"] --> S["订单 SDK"] --> B
+    P["preset 入口"] --> R["框架内置的循环"]
+    B --> C["模型适配器和订单工具"]
+    R --> C
+```
 
-四个框架都实现相同的订单工具接口，使用根目录的 [共享数据](../shared/orders.json)、[场景提示词](../shared/scenario.json)。默认任务都是查询两笔虚构订单，给出商品、状态与合计 **428 元**。Eino、AgentScope 各自的直接构建与 SDK 入口还会复用同一份工具实现。
+- **手写循环**。从 `framework/` 入口跟进循环体。观察一次模型回复里的多个调用如何逐个执行，工具结果怎样与调用 ID 配对，哪些分支会结束循环。
+- **内置循环**。打开 `preset/`，找同样的模型和工具交给了哪个 Agent 或 Runner。上一条路径手写的历史维护和工具调度，这里交给了框架。
+- **通过 SDK 调用**。从 `demo/` 跟进 Python 的 `order_sdk/` 或 Go 的 `ordersdk/`。客户端封装手写循环，负责准备模型、设置运行限制、收集工具记录和返回结果。业务方拿到回答和查询记录，无需拼接模型消息。
 
-“SDK 开发框架”在这里描述的是框架的一种使用方式：它们提供可组合的 Agent 能力，因此可以成为自有 SDK 的底座。Eino、AgentScope 示例中的自有 SDK 是本地模块，未发布到包仓库。各子项目的 README 包含安装与运行命令；提供自有 SDK 的示例还包含对应的调用方式。
+这四份订单 SDK 都是项目内的示例库。它们各自和对应框架一起运行，尚未发布成独立安装包。顶层 [sdks/](../sdks/README.md) 演示如何调用 Claude Code、Codex 和 DeepSeek Harness 的现成运行时。
+
+## 离线对照
+
+在任意一个 Python 框架子项目里执行。每个子项目只需同步一次依赖，三个入口使用同一个虚拟环境。
+
+```bash
+uv sync --locked
+uv run --locked python -m framework.main --check
+uv run --locked python -m preset.main --check
+uv run --locked python -m demo.main --check
+```
+
+在 `frameworks/eino` 里执行 Go 版本。
+
+```bash
+go mod download
+go run ./framework --check
+go run ./preset --check
+go run ./demo --check
+```
+
+`--check` 使用模拟模型响应和本地订单工具。去掉该参数后，三个入口都会用 DeepSeek 的 Chat Completions 接口，真实请求会计费。模型配置、共享数据和全仓检查见[根 README](../README.md)。

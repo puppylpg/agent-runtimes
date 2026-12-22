@@ -7,7 +7,7 @@ import (
 	"github.com/cloudwego/eino/components/tool/utils"
 )
 
-// NewTool 将业务查询函数适配成 Eino 工具，两种演示复用同一份实现。
+// NewTool 将业务查询函数适配成 Eino 工具，三个入口复用同一份实现。
 func NewTool(orders map[string]Order) (tool.InvokableTool, error) {
 	// InferTool 从函数签名推导参数 schema。订单表通过闭包传入，模型只需提供订单号。
 	// 调用时 Eino 将 JSON 参数解码为 GetOrderInput，再将返回的 OrderResult 编码为 JSON。

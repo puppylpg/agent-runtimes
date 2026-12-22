@@ -1,39 +1,50 @@
-# Eino：直接构建 Agent，再封装自有 SDK
+# Eino 订单助手
 
-本目录用 Go 和 CloudWeGo Eino ADK 演示两个入口：直接组装订单 Agent，以及把同一类 Agent 能力封装成业务方可调用的 `ordersdk`。两者共用仓库根目录的 [`../../shared/orders.json`](../../shared/orders.json) 和 [`../../shared/scenario.json`](../../shared/scenario.json)，默认查询两笔订单并合计 **428 元**。
+同一个订单助手可以用两种方式驱动。你可以调 Eino 的 `Generate`，自己决定何时执行工具、何时再问模型，也可以把这些步骤交给 ADK 的 `ChatModelAgent`。这个示例还把第一种实现封装成了 Go 包 `ordersdk`，业务 demo 只需提交问题、读取答案。
 
-Eino 负责编排 Agent。两个入口均用 Eino 的 OpenAI 兼容适配器调用 DeepSeek Chat Completions，通过 `ExtraFields` 关闭思考模式。
+## 四个目录，三个可运行入口
 
-## 先运行离线示例
+| 目录 | 从哪里开始读 | 负责什么 |
+| --- | --- | --- |
+| [framework/](./framework/) | [loop.Run](./framework/loop/loop.go) | 用 Eino 模型、工具和消息手写 Agent Loop。保留工具调用及结果，判断是否需要继续。 |
+| [preset/](./preset/) | [agent.Run](./preset/agent/agent.go) | 组装 `ChatModelAgent` 和 `Runner`，读取 ADK 返回的事件。 |
+| [ordersdk/](./ordersdk/) | [ordersdk.Client.Run](./ordersdk/client.go) | 将手写循环包装成订单查询 SDK，管理数据、执行时限和返回结果。这个目录是可导入的 Go 包。 |
+| [demo/](./demo/) | [ask](./demo/app/app.go) | 通过 `ordersdk.New` 和 `client.Run` 发起业务请求，展示订单查询记录和答案。 |
 
-需要 Go 1.23+。从仓库根目录进入本目录：
+```text
+go run ./framework → loop.Run（手写）
+go run ./preset    → ADK Runner → ChatModelAgent（内置）
+go run ./demo      → ordersdk.Client.Run → loop.Run（手写）
+```
+
+三个入口共享[模型适配器](./internal/deepseek/model.go)、[订单工具](./internal/orderdemo/tool.go)、[订单数据](../../shared/orders.json)和[提示词](../../shared/scenario.json)。默认问题要求查询 DEMO-1001 和 DEMO-1002，说明商品、状态、各笔金额和合计 **428 元**。
+
+## 离线运行与调试
+
+需要 Go 1.23 或更高版本。从仓库根目录进入 Go 模块，下载依赖后运行以下命令。
 
 ```bash
 cd frameworks/eino
 go mod download
 
-# 直接构建：检查 Eino 注册工具的实际调用入口
-go run . --help
-go run . --check
-
-# 自有 SDK：业务调用方只使用 ordersdk API
-go run ./examples/sdk --help
-go run ./examples/sdk --check
+go run ./framework --check
+go run ./preset --check
+go run ./demo --check
 ```
 
-这两个 `--check` 均不读取真实 API Key、不请求外部模型：
+`--check` 会启动临时的[本机 HTTP 服务](./internal/check/server.go)模拟两轮 Chat Completions 响应，不需要 API Key。模型适配器、循环和订单工具都执行真实代码。第一轮固定发出四次 `get_order` 调用，包含两笔正常订单、一笔不存在的订单和一个非法订单号。第二轮服务检查调用 ID 和返回结果是否配对，再根据两个有效金额计算合计。这个检查验证了工具和消息传递，实际模型如何选择工具仍需在线验证。
 
-- 直接入口通过 Eino 工具的 `InvokableRun()` 检查两笔订单、订单不存在、格式错误及合计。
-- SDK 入口启动仅供本次检查使用的本机 HTTP 服务，**模拟模型响应**，让真正的 Eino Agent 循环调用 `get_order`，再验证 SDK 返回的工具记录和最终答案。模型决策由固定响应模拟，不能据此判断真实模型是否会正确选择工具。
+建议带着同一个问题打断点，观察**第一轮工具调用结束后，谁决定再请求一次模型**。
 
-## 两种用法的边界
+1. 在 [loop.Run](./framework/loop/loop.go#L29) 里看 `bound.Generate(ctx, history)`。第一次请求包含系统指令和用户问题。进入下一轮前，程序向 `history` 追加一条带四个调用的 assistant 消息和四条 tool 消息。每个结果都带有原调用的 ID。
+2. 在 [agent.Run](./preset/agent/agent.go#L36) 里看 `runner.Query` 和 `events.Next()`。这里的 `for` 只读取事件。ADK 会调度工具，打印参数时无需再执行一次订单查询。
+3. 在 [demo 的 ask](./demo/app/app.go) 里进入 [client.Run](./ordersdk/client.go)，再进入第一步的 `loop.Run`。SDK 将每次工具调用的 ID、名称、参数和结果收集到 `Response.ToolCalls`，业务代码读取 `Response.Answer` 即可获得最终回答。
 
-| 入口 | 调用方负责什么 | Agent 如何组装 |
-| --- | --- | --- |
-| `go run .` | 直接理解和使用 Eino API | [`agent.go`](./agent.go) 创建模型、工具配置、`ChatModelAgent` 和 `Runner`，消费框架事件 |
-| `go run ./examples/sdk` | 提供配置和业务请求，处理结果或错误 | [`ordersdk/client.go`](./ordersdk/client.go) 内部完成框架组装、执行、超时和结果转换 |
+三个命令都支持 `--help`。默认从当前工作目录的 `../../shared` 读取数据。在其他目录运行编译好的程序时可指定 `--shared-dir /你的仓库路径/shared`。原有命令 `go run .` 和 `go run ./examples/sdk` 仍然可用，分别对应 `./preset` 和 `./demo`。
 
-`ordersdk` 是本项目自行定义的应用 SDK，并非 Eino 官方 SDK。业务方的公开接口不包含 Eino 类型；Eino 仍是它的内部实现依赖。最小调用如下，配置值由业务应用提供：
+## 在业务代码里使用 ordersdk
+
+`ordersdk` 是这个仓库提供的本地 Go 包，未发布到包仓库。模块内的导入路径为 `github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk`。以下片段假设调用方已有上下文和模型配置。
 
 ```go
 client, err := ordersdk.New(ordersdk.Config{
@@ -57,67 +68,32 @@ for _, call := range response.ToolCalls {
 }
 ```
 
-导入路径为 `github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk`。它是此本地教学模块的路径，未发布到外部包仓库；同模块中的完整消费者见 [`examples/sdk/main.go`](./examples/sdk/main.go)。
-
-- `Config`：显式传入模型配置与 `SharedDir`；可选 `MaxTurns` 默认 6，`Timeout` 默认 3 分钟。SDK 不读取环境变量，也不猜测数据目录。
-- `New`：校验配置并读取订单快照，不发送模型请求。
-- `Run(ctx, Request)`：每次组装独立 Agent；空 `Prompt` 使用共享默认问题。应用可通过 `ctx` 取消或缩短执行期限。
-- `Response`：`Answer` 为最终回答，`ToolCalls` 保存工具名称、调用 ID、JSON 参数和 JSON 结果。框架事件在 SDK 内部转换，业务代码不解析 Eino 消息。
-
-SDK 每次运行使用自己的 HTTP transport，结束时释放空闲连接，因此调用方不需要 `Close()`。不保存对话会话；同一个 Client 使用创建时加载的只读订单快照。
+- `New` 校验配置并读取订单快照，不发送模型请求。调用者显式提供 `SharedDir` 和模型配置，加载新订单需重新创建 Client。
+- `Run` 每次使用独立的消息历史，空 `Prompt` 使用共享场景中的默认问题。默认 `MaxTurns` 为 6，`Timeout` 为 3 分钟，调用方可以通过 `ctx` 取消或缩短期限。运行结束后自动释放空闲连接。
+- `Response` 不包含 Eino 类型。发生错误时可能已有部分调用记录，使用 `Answer` 前应检查 `err`。可用 `errors.Is` 判断取消和超时。
 
 ## 调用真实模型
 
-在已导出 DeepSeek 配置的 zsh 终端中运行以下命令。两个入口共用 [Go 配置读取函数](./internal/deepseek/config.go)，无需单独配置项目密钥。
+三个命令从[环境变量](./internal/deepseek/config.go)读取配置。需要导出 `DEEPSEEK_API_KEY`，`DEEPSEEK_MODEL` 默认是 `deepseek-flash`，`DEEPSEEK_BASE_URL` 默认是 `https://api.deepseek.com`。真实运行会把问题、指令和虚构订单工具结果发给配置的模型服务，并按服务商规则计费。
 
 ```bash
-# 直接使用框架
-go run .
-go run . "帮我查询 DEMO-9999"
-
-# 作为业务应用调用自己的 SDK
-go run ./examples/sdk
-go run ./examples/sdk "查询 DEMO-1001 的商品、金额和状态"
+go run ./framework
+go run ./preset
+go run ./demo
+go run ./demo "查询 DEMO-1001 的商品、金额和状态"
 ```
 
-| 环境变量 | 含义 |
-| --- | --- |
-| `DEEPSEEK_API_KEY` | 真实调用必填 |
-| `DEEPSEEK_BASE_URL` | 默认 `https://api.deepseek.com`，无需包含 `/chat/completions` |
-| `DEEPSEEK_MODEL` | 模型 ID，默认 `deepseek-flash` |
+模型适配器使用 Chat Completions，通过 `ExtraFields` 关闭 DeepSeek 思考模式。每次 HTTP 请求最多等待 60 秒，三个入口默认允许最多 6 轮模型生成、总计 3 分钟。按 Ctrl+C 可取消。模型请求失败、输出被截断（`finish_reason=length`）、轮数耗尽或未得到最终答案时，程序以非零状态退出。
 
-这些环境变量由 CLI 读取；SDK 消费者也可以从应用配置系统取值。真实运行会向配置的服务发送问题、系统提示词和虚构订单工具结果，并按服务商规则计费。
-
-两个入口都只注册 `get_order(orderId)`，没有 Shell、文件操作或搜索工具。成功返回 `isDemo: true` 与订单字段；未知订单返回 `ORDER_NOT_FOUND`，格式错误返回 `INVALID_ORDER_ID`，并保留可供模型解释的 `message`。订单金额使用整数分，避免浮点金额计算。
-
-直接入口在执行过程中显示工具事件，SDK 消费者在 `Run` 返回后打印统一的调用记录与答案。都不做逐 token 输出。默认限制最多 6 次模型生成迭代、单次 HTTP 请求 60 秒、整个任务 3 分钟，Ctrl+C 可取消。模型请求错误、迭代耗尽或没有最终回答时返回错误并以非零退出码结束；SDK 的取消与超时错误可用 `errors.Is` 判断。
-
-## 代码结构与验证
-
-```text
-main.go / agent.go       直接组装与调用 Eino Agent
-ordersdk/client.go       自有 Config / Client / Request / Response API
-ordersdk/client_test.go  SDK 配置、模型报错、空回答、取消和超时边界
-examples/sdk/main.go    业务调用示例，不引用 Eino API
-internal/orderdemo/    共享 JSON 读取、订单规则、Eino 工具注册
-internal/check/        两个 CLI 的离线验证，不属于公开 SDK
-```
+## 开发检查
 
 ```bash
 go vet ./...
 go build ./...
 go test ./...
-go run . --check
-go run ./examples/sdk --check
-
-# 可选：生成两个独立入口
-go build -o bin/eino-direct .
-go build -o bin/eino-sdk-consumer ./examples/sdk
 ```
 
-两个 CLI 默认从**当前工作目录**的 `../../shared` 读取数据。在其他目录运行时传入 `--shared-dir /你的仓库路径/shared`。公共 SDK 始终要求显式指定 `SharedDir`；分发程序时也需要带上共享 JSON。
-
-依赖锁定为 `github.com/cloudwego/eino v0.9.23` 和 `github.com/cloudwego/eino-ext/components/model/openai v0.1.13`。离线验证覆盖本地工具、框架循环和 SDK 边界。用 `deepseek-v4-pro` 实测默认问题时，两个入口都分别查询了两笔订单，合计 428 元。
+[循环测试](./framework/loop/loop_test.go)将模型调用上限分别设为 1 和 2，验证单轮四次工具调用、第二轮结果回填和上限错误。[SDK 测试](./ordersdk/client_test.go)还覆盖配置、模型报错、空回答、取消和超时。SDK 和 [ADK 入口](./preset/agent/agent_test.go) 均会拒绝截断的金额。依赖版本见 [go.mod](./go.mod)。
 
 ## 官方资料
 

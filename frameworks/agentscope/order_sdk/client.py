@@ -1,8 +1,11 @@
 """拥有模型连接生命周期，向业务提供独立、无会话残留的订单问答。"""
 
+import asyncio
 from collections.abc import Callable
 
-from . import _runtime
+from framework.components import LoopError, create_model
+from framework.loop import run_loop
+
 from .models import OrderAgentConfig, OrderAgentError, OrderRequest, OrderResult, ToolEvent
 
 
@@ -19,7 +22,7 @@ class OrderAgentClient:
         if self._closed or self._model is not None:
             raise OrderAgentError("lifecycle", "客户端只允许进入一次；请新建 OrderAgentClient。")
         try:
-            self._model = _runtime.create_model(self.config)
+            self._model = create_model(self.config, request_timeout=self.config.request_timeout)
         except Exception as error:
             raise OrderAgentError("setup", "创建模型适配器失败。") from error
         return self
@@ -48,12 +51,19 @@ class OrderAgentClient:
                 self._on_tool_event(event)
 
         try:
-            # 每个请求新建框架 Agent，复用 HTTP 客户端但不复用对话状态。
-            agent = _runtime.build_agent(self._model, max_iters=self.config.max_iters, shared_dir=self.config.shared_dir, on_tool_event=observe)
-            answer = await _runtime.run_agent(agent, request.question, self.config.run_timeout)
-        except OrderAgentError:
-            # 保留已归类的 timeout、incomplete 等业务错误，供上层按 code 处理。
-            raise
+            # 每次调用 run_loop 都会创建独立的消息和工具状态，只复用底层连接。
+            async with asyncio.timeout(self.config.run_timeout):
+                answer = await run_loop(
+                    self._model,
+                    request.question,
+                    max_iters=self.config.max_iters,
+                    shared_dir=self.config.shared_dir,
+                    on_tool_event=observe,
+                )
+        except TimeoutError as error:
+            raise OrderAgentError("timeout", f"Agent 执行超过 {self.config.run_timeout:g} 秒。") from error
+        except LoopError as error:
+            raise OrderAgentError(error.code, str(error)) from error
         except Exception as error:
             # 将框架异常收敛为 SDK 的错误类型，用异常链保留排查问题所需的原始原因。
             raise OrderAgentError("execution", "订单 Agent 执行失败。") from error
