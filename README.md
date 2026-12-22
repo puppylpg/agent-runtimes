@@ -48,15 +48,15 @@ uv run --locked python main.py
 | `DEEPSEEK_MODEL` | 所有入口使用同一个模型 ID，例如 `deepseek-v4-pro` | `deepseek-flash` |
 | `DEEPSEEK_BASE_URL` | OpenAI 兼容的 API 根地址 | `https://api.deepseek.com` |
 
-使用 DeepSeek 官方服务时，只需设置一个根地址 `https://api.deepseek.com`。程序也接受官方地址末尾的 `/v1`，并按各运行时的协议选择请求路径。
+使用 DeepSeek 官方服务时，只需设置一个根地址 `https://api.deepseek.com`。程序也接受官方地址末尾的 `/v1`。**同一个模型可以通过不同的 API 协议调用。** 模型适配器决定怎样组织请求和解析响应，DeepSeek 在不同路径上接收这些请求。
 
 | 协议 | 示例 | 官方请求路径 |
 | --- | --- | --- |
-| [Chat Completions](https://api-docs.deepseek.com/zh-cn/) | OpenAI Agents SDK、Google ADK、Eino、AgentScope | `/chat/completions` |
-| [Responses](https://api-docs.deepseek.com/zh-cn/guides/responses_api/) | Codex SDK | `/responses` |
-| [Messages](https://api-docs.deepseek.com/zh-cn/guides/anthropic_api/) | Claude Agent SDK、DeepSeek Harness SDK | `/anthropic/v1/messages` |
+| [OpenAI Chat Completions](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/) | OpenAI Agents SDK、Google ADK、Eino、AgentScope | `/chat/completions` |
+| [Anthropic Messages](https://api-docs.deepseek.com/zh-cn/guides/anthropic_api/) | Claude Agent SDK、DeepSeek Harness SDK | `/anthropic/v1/messages` |
+| [OpenAI Responses](https://api-docs.deepseek.com/zh-cn/guides/responses_api/) | Codex SDK | `/responses` |
 
-四个框架的 Chat Completions 示例显式使用[非思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)，多轮工具调用时无需额外回传 `reasoning_content`。三个 SDK 由各自的运行时处理协议细节。
+Claude Code 和 DeepSeek Harness 的客户端都会在基址后追加 `/v1/messages`。因此示例会先把 `https://api.deepseek.com/anthropic` 传给它们。请求仍然发往 DeepSeek。下文解释[各示例为什么选用这些协议](#各示例为什么选用这些协议)，再[用一笔订单对比三种协议](#用一笔订单对比三种协议)。
 
 如果使用自建网关，网关需要支持相应协议。Chat Completions 和 Responses 保留网关前缀，Messages 将末尾的 `/v1` 换为 `/anthropic`，或在根地址后追加 `/anthropic`。只支持 Chat Completions 的网关无法覆盖全部示例。配置逻辑见 [Python 公共配置](./shared/deepseek_config.py) 和 [Go 配置](./frameworks/eino/internal/deepseek/config.go)。
 
@@ -78,15 +78,30 @@ agent-runtimes/
 └── scripts/check.py              # 统一离线检查
 ```
 
-| 子项目 | 语言 | SDK / 框架 | Agent 入口与工具方式 |
+### 各示例为什么选用这些协议
+
+四个框架示例在应用代码中选择模型适配器，三个 SDK 示例沿用各自运行时的模型接口。表中列出本仓库的具体选择。Eino 和 AgentScope 各有两个入口，封装成自有 SDK 后仍使用相同的协议。
+
+| 示例 | Agent 入口与工具 | 模型协议 | 选择原因与代码 |
 | --- | --- | --- | --- |
-| [sdks/claude-sdk](./sdks/claude-sdk/README.md) | Python | Claude Agent SDK | `ClaudeSDKClient` + 进程内 MCP 工具 |
-| [sdks/codex-sdk](./sdks/codex-sdk/README.md) | Python | Codex SDK | `AsyncCodex` / app-server + stdio MCP 工具 |
-| [sdks/deepseek-harness-sdk](./sdks/deepseek-harness-sdk/README.md) | Python | DeepSeek Harness SDK | `DeepSeekHarness` / `sdk-minimal` + stdio MCP 工具 |
-| [frameworks/openai-agents-sdk](./frameworks/openai-agents-sdk/README.md) | Python | OpenAI Agents SDK | `Agent` / `Runner` + `@function_tool` |
-| [frameworks/google-adk](./frameworks/google-adk/README.md) | Python | Google ADK | `OpenAILlm`、`Runner` + `FunctionTool` |
-| [frameworks/eino](./frameworks/eino/README.md) | Go | CloudWeGo Eino ADK | `ChatModelAgent` / `Runner` + `InferTool`；封装 `ordersdk` |
-| [frameworks/agentscope](./frameworks/agentscope/README.md) | Python | AgentScope 2.x | `Agent` / `Toolkit` + `FunctionTool`；封装 `order_sdk` |
+| [OpenAI Agents SDK](./frameworks/openai-agents-sdk/README.md) | `Agent` / `Runner` + `@function_tool` | Chat Completions | 显式选用 [`OpenAIChatCompletionsModel`](./frameworks/openai-agents-sdk/agent.py#L33)，让 Runner 直接通过 DeepSeek 的 OpenAI 兼容接口调用模型。 |
+| [Google ADK](./frameworks/google-adk/README.md) | `Runner` + `FunctionTool` | Chat Completions | 由 ADK 自带的 [`OpenAILlm`](./frameworks/google-adk/agent.py#L38) 转换 ADK 的消息和工具定义，保留原有的会话管理和工具调度。 |
+| [CloudWeGo Eino ADK](./frameworks/eino/README.md) | `ChatModelAgent` / `Runner` + `InferTool` | Chat Completions | [直接构建](./frameworks/eino/agent.go#L25)和 [`ordersdk`](./frameworks/eino/ordersdk/client.go#L111) 都用 `openai.NewChatModel`，把 DeepSeek 的兼容接口接到 Eino 的聊天模型接口上。 |
+| [AgentScope 2.x](./frameworks/agentscope/README.md) | `Agent` / `Toolkit` + `FunctionTool` | Chat Completions | 两个入口共用内置的 [`DeepSeekChatModel`](./frameworks/agentscope/order_sdk/_runtime.py#L23)，由它转换消息并处理 DeepSeek 的思考模式参数。 |
+| [Claude Agent SDK](./sdks/claude-sdk/README.md) | `ClaudeSDKClient` + 进程内 MCP 工具 | Messages | Claude Code 按 Messages 格式收发请求。示例设置子进程的 [`ANTHROPIC_BASE_URL`](./sdks/claude-sdk/agent.py#L26)，接入 [DeepSeek 的 Claude Code 兼容端点](https://api-docs.deepseek.com/zh-cn/quick_start/agent_integrations/claude_code/)。 |
+| [DeepSeek Harness SDK](./sdks/deepseek-harness-sdk/README.md) | `DeepSeekHarness` / `sdk-minimal` + stdio MCP 工具 | Messages | Python SDK 启动 `dsh` 并选择 [`deepseek-official`](./sdks/deepseek-harness-sdk/agent.py#L84)。这个适配器只实现了 Messages，原因见下节。 |
+| [Codex SDK](./sdks/codex-sdk/README.md) | `AsyncCodex` / app-server + stdio MCP 工具 | Responses | Codex 按 Responses 事件流处理模型输出和工具调用。示例为 DeepSeek 配置 [`wire_api="responses"`](./sdks/codex-sdk/agent.py#L55)，让 app-server 直接使用该接口。 |
+
+四个框架示例显式使用 DeepSeek 的[非思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)，多轮工具调用时无需额外回传 `reasoning_content`。三个 SDK 由各自的运行时处理这些细节。
+
+### 为什么 DeepSeek Harness 的官方适配器只用 Messages
+
+本仓库[锁定的版本](./sdks/deepseek-harness-sdk/pyproject.toml)是 `0.3.0rc2`。DeepSeek 团队曾在官方适配器中支持 Chat Completions，后来[移除了这套实现](https://github.com/deepseek-ai/deepseek-harness/commit/99e22ebbeb1e24139abdd01812651b4cfb26785f)。团队的[设计记录](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/.agents/notes/archived/simplification/2026-09-19-deepseek-messages-only.zh.md?plain=1#L8-L26)解释了两方面的取舍。
+
+- **多轮执行需要保留上下文。** 模型发出 `get_order` 调用后，Harness 要把这次调用和对应的订单结果一起交回模型。开启思考模式时，还可能需要保留思考内容和签名。Messages 用不同类型的内容块表示这些信息，方便[下一轮按原结构回传](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/.agents/notes/archived/feature/2026-09-07-deepseek-messages-adapter.zh.md?plain=1#L8-L18)。它也能满足 Harness 上传图片、在对话中途更新系统指令等需求。
+- **维护第二套协议的收益有限。** 官方适配器所需的能力已经齐备。保留 Chat Completions 还要分别维护请求编码、流式响应解析、文件处理、配置和测试。团队因此选择只维护一套实现。
+
+这个决定只约束 `deepseek-official`。如果要让 Harness 接入只支持 Chat Completions 的网关，可以在自定义组合中挂载 [`llm-pi-ai` 适配器](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/llm/llm-pi-ai/README.zh.md?plain=1#L63-L72)，选择 `openai-completions`。只改官方适配器的 Base URL，发出的请求仍是 Messages 格式。
 
 ## 一份订单查询，怎样接入不同的运行时
 
@@ -142,6 +157,98 @@ agent-runtimes/
 ```
 
 不同运行时可能给工具名加上 `mcp__orders__` 前缀，也可能先发出两个调用再依次返回结果。核对时按订单号匹配参数和返回值。可以再试一次“查询 DEMO-9999”，观察模型怎样根据工具返回的 `ORDER_NOT_FOUND` 解释查询失败的原因。
+
+## 用一笔订单对比三种协议
+
+以默认任务的第一笔订单为例。用户问“查一下 DEMO-1001 的金额和状态”。模型请求调用 `get_order`，运行时执行工具，查到金额为 `29900` 分、状态为“待发货”。模型收到结果后，才能回答“订单 DEMO-1001 的金额为 299 元，待发货”。
+
+这三种协议都能完成上述过程。区别在于**模型怎样表达一次工具调用，运行时又怎样把结果交回模型**。在使用 MCP 的示例中，MCP 负责运行时与订单工具之间的通信。下表比较的是运行时与模型服务之间的通信。
+
+| 对比项 | OpenAI Chat Completions | Anthropic Messages | OpenAI Responses |
+| --- | --- | --- | --- |
+| 请求怎样组织 | `messages` 中按角色排列消息 | `messages` 中的每条消息可包含多个内容块 | `input` 可包含消息、工具调用、工具结果等独立项 |
+| 系统指令的常见写法 | `role: "system"` 消息 | 顶层 `system` | 顶层 `instructions` |
+| 模型在哪里请求调用工具 | `assistant` 消息的 `tool_calls` 数组 | `assistant` 消息中的 `tool_use` 块 | `output` 中的 `function_call` 项 |
+| 工具参数 | `function.arguments`，JSON 字符串 | `input`，JSON 对象 | `arguments`，JSON 字符串 |
+| 运行时怎样回传结果 | `role: "tool"` 消息 | `user` 消息中的 `tool_result` 块 | 下一次 `input` 中的 `function_call_output` 项 |
+
+以下是三种协议在**工具执行完毕后，下一次请求里新增的片段**。每段都先保留模型发出的调用，再追加运行时生成的结果。为方便对照，工具名统一简写为 `get_order`，调用 ID 统一写作 `call_1`，省略了原始问题、工具定义、推理信息和部分订单字段。
+
+### OpenAI Chat Completions 用两条不同角色的消息
+
+模型在 `assistant` 消息的 `tool_calls` 里给出函数和参数。运行时追加一条 `tool` 消息，用 `tool_call_id` 指向这次调用的 `id`。
+
+```json
+{
+  "messages": [
+    {
+      "role": "assistant",
+      "tool_calls": [{
+        "id": "call_1",
+        "type": "function",
+        "function": {"name": "get_order", "arguments": "{\"orderId\":\"DEMO-1001\"}"}
+      }]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "{\"orderId\":\"DEMO-1001\",\"totalAmountCents\":29900,\"status\":\"待发货\"}"
+    }
+  ]
+}
+```
+
+### Anthropic Messages 在消息里放入不同类型的内容块
+
+模型用 `tool_use` 块发起调用，参数直接写成对象。运行时把 `tool_result` 块放入紧接着的 `user` 消息，按 `tool_use_id` 对应到原调用。这里的 `user` 表示客户端回传的数据，用户无需手动输入查询结果。
+
+```json
+{
+  "messages": [
+    {
+      "role": "assistant",
+      "content": [{
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_order",
+        "input": {"orderId": "DEMO-1001"}
+      }]
+    },
+    {
+      "role": "user",
+      "content": [{
+        "type": "tool_result",
+        "tool_use_id": "call_1",
+        "content": "{\"orderId\":\"DEMO-1001\",\"totalAmountCents\":29900,\"status\":\"待发货\"}"
+      }]
+    }
+  ]
+}
+```
+
+### OpenAI Responses 把调用和结果表示为独立的项
+
+模型在上一轮的 `output` 中返回 `function_call`。运行时将它和新生成的 `function_call_output` 一起放入下一轮的 `input`，两项通过相同的 `call_id` 配对。
+
+```json
+{
+  "input": [
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "get_order",
+      "arguments": "{\"orderId\":\"DEMO-1001\"}"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "{\"orderId\":\"DEMO-1001\",\"totalAmountCents\":29900,\"status\":\"待发货\"}"
+    }
+  ]
+}
+```
+
+回到两笔订单的默认任务。假如模型一次发出两个 `get_order` 调用，第二次调用的 ID 是 `call_2`，Chat Completions 会追加两条 `tool` 消息，Messages 会在同一条 `user` 消息中放两个 `tool_result` 块，Responses 会追加两个 `function_call_output` 项。两次调用的工具名相同，靠调用 ID 就能区分各自的返回值。模型拿到两笔金额后，按 `(29900 + 12900) / 100` 算出 **428 元**。
 
 ## 开始运行
 
