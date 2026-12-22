@@ -3,11 +3,10 @@
 import argparse
 import sys
 
-from agent import run_order_agent
-from tools import SHARED_DIR, SCENARIO
+from shared.deepseek_config import load_deepseek
+from shared.orders import SCENARIO
 
-sys.path.insert(0, str(SHARED_DIR))
-from deepseek_config import load_deepseek
+from agent import run_order_agent
 
 
 def main() -> None:

@@ -18,11 +18,10 @@ from claude_agent_sdk import (
 )
 from mcp import Client
 
-from agent import create_agent_options, run_order_agent
-from tools import SHARED_DIR, load_shared
+from shared.deepseek_config import load_deepseek
+from shared.orders import ORDERS, SCENARIO
 
-sys.path.insert(0, str(SHARED_DIR))
-from deepseek_config import load_deepseek
+from agent import create_agent_options, run_order_agent
 
 
 def show_event(message: Message) -> None:
@@ -44,7 +43,6 @@ def show_event(message: Message) -> None:
 
 async def check_tools() -> None:
     """沿用正式的构建逻辑，用一个本地 MCP 客户端代替向工具发起请求的 Claude Code。"""
-    orders, scenario = load_shared()
     # 显式传入配置也能验证 /v1 到 /anthropic 的转换，不依赖开发者的 shell。
     config = load_deepseek({
         "DEEPSEEK_API_KEY": "offline-demo",
@@ -67,8 +65,8 @@ async def check_tools() -> None:
         for order_id in ["DEMO-1001", "DEMO-1002", "DEMO-9999", "invalid"]:
             result = await client.call_tool("get_order", {"orderId": order_id})
             payload = json.loads(result.content[0].text)
-            if order_id in orders:
-                if result.is_error or payload != {"isDemo": True, **orders[order_id]}:
+            if order_id in ORDERS:
+                if result.is_error or payload != {"isDemo": True, **ORDERS[order_id]}:
                     raise RuntimeError(f"订单 {order_id} 的工具结果与共享数据不一致")
                 total += payload["totalAmountCents"]
             else:
@@ -76,7 +74,7 @@ async def check_tools() -> None:
                 if not result.is_error or not payload.get("isDemo") or payload.get("error") != expected:
                     raise RuntimeError(f"订单 {order_id} 的错误结果与预期不一致")
             print(f"[工具结果] {json.dumps(payload, ensure_ascii=False)}")
-        if total != scenario["expectedTotalAmountCents"]:
+        if total != SCENARIO["expectedTotalAmountCents"]:
             raise RuntimeError("工具返回的金额合计与共享场景不一致")
     print(f"[本地检查通过] DeepSeek Messages 配置、MCP 工具、错误路径、合计 {total / 100:g} 元。未调用模型。")
 
@@ -92,8 +90,7 @@ async def main() -> None:
 
     # 只有真实问答需要凭据。共享模块从当前进程继承的环境读取三项 DEEPSEEK_*。
     config = load_deepseek()
-    _, scenario = load_shared()
-    prompt = " ".join(args.prompt).strip() or scenario["defaultPrompt"]
+    prompt = " ".join(args.prompt).strip() or SCENARIO["defaultPrompt"]
     print(f"[用户] {prompt}\n")
     # 一次提问可能包含多次模型请求和工具调用，时间限制覆盖整个过程。
     async with asyncio.timeout(180):

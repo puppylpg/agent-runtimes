@@ -39,6 +39,8 @@ uv run --locked python main.py "帮我查询 DEMO-9999"
 [main.py](./main.py) 创建指向 DeepSeek 的客户端，传给 [agent.py](./agent.py) 中的 ADK 模型适配器。
 
 ```python
+from shared.orders import SCENARIO, get_order
+
 agent = Agent(
     name="order_assistant",
     model=OpenAILlm(model=model, client=client),
@@ -47,6 +49,6 @@ agent = Agent(
 )
 ```
 
-`FunctionTool` 从 [get_order](./tools.py) 的函数签名和文档生成工具定义。DeepSeek 返回工具调用请求后，ADK 执行本地查询，再把工具结果交给模型生成中文回答。终端显示工具调用、结果和最终回答。每次运行建立独立的内存会话，最多调用模型 6 次，单次 HTTP 请求超时为 60 秒。
+`FunctionTool` 从 [共享函数 get_order](../../shared/orders.py) 的函数签名和文档生成工具定义。DeepSeek 返回工具调用请求后，ADK 执行本地查询，再把工具结果交给模型生成中文回答。终端显示工具调用、结果和最终回答。每次运行建立独立的内存会话，最多调用模型 6 次，单次 HTTP 请求超时为 60 秒。
 
 本项目锁定的 ADK 2.15.1 提供 [OpenAILlm](https://github.com/google/adk-python/blob/v2.15.1/src/google/adk/integrations/openai/_openai_llm.py)，可通过 `google-adk[openai]` 安装。该版本的适配器没有开放传递 `extra_body` 的参数，因此 [DeepSeekClient](./agent.py) 在发送 Chat Completions 请求时设置 `thinking={"type": "disabled"}`。这样多轮工具请求无需额外回传 `reasoning_content`。详见 [DeepSeek 工具调用说明](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/)。

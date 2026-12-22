@@ -9,8 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 
-	"example.com/agent-demos/frameworks/eino/internal/orderdemo"
-	"example.com/agent-demos/frameworks/eino/ordersdk"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk"
 )
 
 // SDK 用本机 HTTP 服务模拟两轮 Chat Completions 响应。

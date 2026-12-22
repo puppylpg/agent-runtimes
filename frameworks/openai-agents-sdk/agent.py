@@ -1,12 +1,26 @@
 """Agent 负责声明角色和工具，Runner 负责模型与工具之间的执行循环。"""
 
-from agents import Agent, ModelSettings, OpenAIChatCompletionsModel, RunConfig, Runner, set_tracing_disabled
+import json
+
+# agents 是第三方发行包 openai-agents 的导入名，shared 则来自仓库根目录。
+from agents import Agent, ModelSettings, OpenAIChatCompletionsModel, RunConfig, Runner, function_tool, set_tracing_disabled
 from openai import AsyncOpenAI
 
-from tools import SCENARIO, get_order
+from shared import orders
 
 # 本地教学示例关闭额外的 tracing 上传；控制台仍展示工具执行。
 set_tracing_disabled(True)
+
+
+# 装饰器根据签名生成工具参数。工具说明和查询规则沿用共享函数。
+# DeepSeek 的严格工具模式需要单独的 Beta 地址，这里使用标准接口。
+@function_tool(strict_mode=False, description_override=orders.get_order.__doc__)
+async def get_order(orderId: str) -> str:
+    print(f"[调用工具] get_order {json.dumps({'orderId': orderId}, ensure_ascii=False)}")
+    # Runner 需要把工具结果送回模型。这里只做日志展示和 JSON 序列化。
+    result = json.dumps(orders.get_order(orderId), ensure_ascii=False)
+    print(f"[工具结果] {result}")
+    return result
 
 
 def create_agent(client: AsyncOpenAI, model: str) -> Agent:
@@ -15,7 +29,7 @@ def create_agent(client: AsyncOpenAI, model: str) -> Agent:
     # 让 SDK 把工具定义编码到请求的 tools 字段，把模型返回的 tool_calls 交给 Runner。
     return Agent(
         name="订单查询助手",
-        instructions=SCENARIO["systemPrompt"],
+        instructions=orders.SCENARIO["systemPrompt"],
         model=OpenAIChatCompletionsModel(model=model, openai_client=client),
         # 订单演示使用非思考模式，多轮工具调用无需回传 reasoning_content。
         model_settings=ModelSettings(extra_body={"thinking": {"type": "disabled"}}),

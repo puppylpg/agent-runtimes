@@ -10,9 +10,10 @@ from unittest.mock import patch
 import httpx
 from agentscope.message import Msg, TextBlock, ThinkingBlock, ToolCallBlock, ToolResultBlock
 
+from shared.orders import load_scenario
+
 from order_sdk import OrderAgentClient, OrderAgentConfig, OrderAgentError, OrderRequest
 from order_sdk import _runtime
-from order_sdk._tools import load_shared
 from sdk_demo import answer_order_question
 
 
@@ -90,7 +91,7 @@ async def check_sdk() -> None:
     })
     assert config.model == "offline-model" and config.base_url == "https://offline.invalid/v1"
     assert "offline-check-only" not in repr(config)
-    _, scenario = load_shared(config.shared_dir)
+    scenario = load_scenario(config.shared_dir)
     request = OrderRequest(scenario["defaultPrompt"])
     for invalid in ({}, {"DEEPSEEK_API_KEY": " "}):
         try:

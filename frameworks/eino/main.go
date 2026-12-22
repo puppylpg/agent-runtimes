@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"example.com/agent-demos/frameworks/eino/internal/check"
-	"example.com/agent-demos/frameworks/eino/internal/deepseek"
-	"example.com/agent-demos/frameworks/eino/internal/orderdemo"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/check"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/deepseek"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
 )
 
 func main() {

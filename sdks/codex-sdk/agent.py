@@ -1,31 +1,29 @@
 """通过官方 Codex Python SDK 运行订单助手。
 
 Python 程序向 Codex app-server 提交任务并观察事件。Codex 在 DeepSeek 和本地
-MCP 服务之间传递消息，DeepSeek 根据工具定义选择动作，结果由 tools.py 查询。
+MCP 服务之间传递消息，DeepSeek 根据工具定义选择动作，共享的订单工具执行查询。
 """
 
 import asyncio
 import json
-from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
 from openai_codex import ApprovalMode, AsyncCodex, CodexConfig, Sandbox
 from pydantic import BaseModel
 
-from tools import SCENARIO
+from shared.orders import SCENARIO
 
-PROJECT_DIR = Path(__file__).resolve().parent
 PROVIDER = "deepseek_demo"
 
 
 def thread_config() -> dict:
     """注册一个 stdio MCP 服务。Codex 会按需启动子进程、发现工具并转发调用。"""
-    # 运行时会在临时目录启动工具进程。绝对路径定位 tools.py，sys.executable
-    # 保证该进程使用安装了 FastMCP 的同一个 Python 环境。
+    # 在当前虚拟环境中按模块名启动订单服务。即使工作目录换成临时目录，
+    # 解释器仍能找到 uv 安装的共享包和当前项目锁定的 FastMCP。
     orders = {
         "command": sys.executable,
-        "args": [str(PROJECT_DIR / "tools.py")],
+        "args": ["-m", "shared.order_mcp"],
         "enabled": True,
         "enabled_tools": ["get_order"],
         # 本例必须取到真实的工具结果。若 MCP 服务启动失败，让错误尽早暴露。

@@ -4,24 +4,24 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 import math
 from pathlib import Path
-import sys
 from typing import Any, Literal
 from urllib.parse import urlparse
 
-DEFAULT_SHARED_DIR = Path(__file__).resolve().parents[3] / "shared"
+from shared.deepseek_config import DEFAULT_BASE_URL, DEFAULT_MODEL, load_deepseek
+from shared.orders import SHARED_DIR
 
 
 @dataclass(frozen=True)
 class OrderAgentConfig:
     # repr=False 只隐藏对象默认打印时的凭证。记录日志时也要避免把配置整体序列化。
     api_key: str = field(repr=False)
-    model: str = "deepseek-flash"
-    base_url: str = "https://api.deepseek.com"
+    model: str = DEFAULT_MODEL
+    base_url: str = DEFAULT_BASE_URL
     # 分别限制 ReAct 迭代次数、单次 HTTP 请求的超时，以及整个问答的耗时。
     max_iters: int = 6
     request_timeout: float = 60.0
     run_timeout: float = 180.0
-    shared_dir: Path = DEFAULT_SHARED_DIR
+    shared_dir: Path = SHARED_DIR
 
     def __post_init__(self) -> None:
         # 在创建配置时统一校验，调用者可以在初始化模型和发出请求之前修正参数。
@@ -40,11 +40,7 @@ class OrderAgentConfig:
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "OrderAgentConfig":
-        # 仅仓库演示入口需要共享的环境变量解析器。独立使用 SDK 时可直接传入配置。
-        if str(DEFAULT_SHARED_DIR) not in sys.path:
-            sys.path.insert(0, str(DEFAULT_SHARED_DIR))
-        from deepseek_config import load_deepseek
-
+        # 共享包负责解析环境变量。SDK 额外保留了迭代上限、超时和数据目录等选项。
         config = load_deepseek(env)
         return cls(api_key=config.api_key, model=config.model, base_url=config.base_url)
 

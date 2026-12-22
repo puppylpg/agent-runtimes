@@ -43,7 +43,8 @@ uv run --locked python main.py "帮我查询 DEMO-9999"
 
 - [main.py](./main.py) 读取共享配置和用户问题，处理工具事件、错误与 180 秒总超时。
 - [agent.py](./agent.py) 在 `ClaudeAgentOptions.env` 中为子进程指定 DeepSeek 地址、认证和模型。每次运行都使用独立的临时 Claude 配置目录，并覆盖继承的旧凭证和云服务路由。退出时清理临时目录。
-- [tools.py](./tools.py) 用 `@tool` 定义 `get_order(orderId)`，用 `create_sdk_mcp_server` 注册进程内工具。订单金额以分存储，业务错误以 `is_error` 和 JSON 中的 `error` 代码返回。
+- [shared/orders.py](../../shared/orders.py) 负责校验订单号、查找订单和返回错误码。所有 Python 示例共用这个函数。
+- [claude_mcp.py](./claude_mcp.py) 用 `@tool` 和 `create_sdk_mcp_server` 在当前 Python 进程内注册工具。回调从参数字典取出 `orderId`，调用共享查询函数，将结果转换为 SDK 所需的文本块和 `is_error` 标记。Codex 和 DeepSeek Harness 使用[独立的 stdio 服务](../../shared/order_mcp.py)，可对照两种注册方式。
 
 `ClaudeSDKClient.query()` 提交问题，`receive_response()` 接收工具消息和最终的 `ResultMessage`。SDK 关闭内置工具，只挂载订单 MCP 服务，并预批准 `mcp__orders__get_order`。其余需要交互授权的调用会被拒绝。每次最多执行 6 轮，CLI 的 `max_budget_usd` 使用自身估价，不能精确限制 DeepSeek 账单。
 
@@ -53,13 +54,9 @@ uv run --locked python main.py "帮我查询 DEMO-9999"
 
 ```python
 import asyncio
-import sys
 
 from agent import run_order_agent
-from tools import SHARED_DIR
-
-sys.path.insert(0, str(SHARED_DIR))
-from deepseek_config import load_deepseek
+from shared.deepseek_config import load_deepseek
 
 config = load_deepseek()
 result = asyncio.run(run_order_agent(

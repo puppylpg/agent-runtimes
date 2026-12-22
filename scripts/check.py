@@ -15,7 +15,8 @@ python_projects = [
     "frameworks/google-adk",
     "frameworks/agentscope",
 ]
-checks = []
+# 先单独验证共享查询，再检查每个 SDK 的工具包装，便于区分两层的错误。
+checks = [(".", [sys.executable, "-m", "unittest", "discover", "-s", "tests"])]
 for project in python_projects:
     project_dir = ROOT / project
     source_files = []

@@ -4,16 +4,12 @@ import argparse
 import asyncio
 import json
 import sys
-from pathlib import Path
 
 from agents.tool_context import ToolContext
 
-from agent import run_order_agent
-from tools import SCENARIO, get_order
-
-# 各示例有自己的虚拟环境。按脚本位置找到公共配置，避免依赖终端的工作目录。
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared"))
-from deepseek_config import load_deepseek
+from agent import get_order, run_order_agent
+from shared.deepseek_config import load_deepseek
+from shared.orders import SCENARIO
 
 
 async def check_tools() -> None:

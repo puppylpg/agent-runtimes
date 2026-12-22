@@ -13,7 +13,7 @@ from threading import Event, Timer
 
 from deepseek_harness import DeepSeekHarness, Notification
 
-from tools import PROJECT_DIR, SCENARIO
+from shared.orders import SCENARIO
 
 # dsh 把服务名 orders 与工具名 get_order 组合起来，避免多个服务中的同名工具发生冲突。
 ORDER_TOOL = "mcp__orders__get_order"
@@ -26,8 +26,8 @@ def write_patch(path: Path) -> None:
         "persistent-bash", "persistent-pwsh", "tool-fs", "mcp-resources",
         "session-log-deepseek", "plugin-package-inventory-deepseek", "llm-retry",
     )
-    # dsh 充当 MCP 客户端。它用当前虚拟环境的解释器启动 tools.py，
-    # 通过子进程的标准输入和标准输出发现、调用工具，无需另开网络端口。
+    # dsh 从临时目录启动工具进程。用当前虚拟环境的解释器按模块名启动共享服务，
+    # 就能通过子进程的标准输入和标准输出发现、调用工具，无需另开网络端口。
     mcp = {
         "id": "mcp-orders",
         "name": "@deepseek-ai/dsh-mcp-client",
@@ -35,7 +35,7 @@ def write_patch(path: Path) -> None:
             "serverName": "orders",
             "transport": "stdio",
             "command": sys.executable,
-            "args": [str(PROJECT_DIR / "tools.py")],
+            "args": ["-m", "shared.order_mcp"],
             "failOnStartupError": True,
             "startupTimeoutMs": 15_000,
         },

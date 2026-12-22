@@ -45,8 +45,8 @@ uv run --locked python main.py "查一下 DEMO-9999"
 
 ## 从代码看 Agent 如何运行
 
-1. [tools.py](./tools.py) 用 FastMCP 注册只读工具 `get_order(orderId)`。它读取共享 JSON，金额以分为单位。订单不存在时返回 `ORDER_NOT_FOUND`，格式错误时返回 `INVALID_ORDER_ID`。
-2. [agent.py](./agent.py) 为每次运行创建临时工作目录和独立的 Harness 主目录。配置补丁给 `sdk-minimal` 增加 stdio MCP 服务，关闭默认 Shell、图片读取、MCP 资源发现、会话日志上传和插件清单上报。模型看到的工具全名为 `mcp__orders__get_order`。
+1. [shared/orders.py](../../shared/orders.py) 负责查询和校验。订单不存在时返回 `ORDER_NOT_FOUND`，格式错误时返回 `INVALID_ORDER_ID`。[shared/order_mcp.py](../../shared/order_mcp.py) 用 FastMCP 注册只读工具 `get_order(orderId)`，把业务结果转成 MCP 消息。Codex 也使用同一份服务实现。
+2. [agent.py](./agent.py) 为每次运行创建临时工作目录和独立的 Harness 主目录。配置补丁让 `dsh` 用当前虚拟环境的 Python 执行 `-m shared.order_mcp`，通过 stdio 连接工具进程。共享包由 `uv sync --locked` 安装，临时目录中无需再放置工具脚本。模型看到的工具全名为 `mcp__orders__get_order`。补丁还关闭默认 Shell、图片读取、MCP 资源发现、会话日志上传和插件清单上报。
 3. `DeepSeekHarness.start_session()` 启动运行时并创建会话。`session.run(..., on_notification=...)` 提交问题和接收事件。程序检查 `finish_reason`，仅在正常完成且有最终文本时返回 `final_response`。初始化默认超时 30 秒，问答阶段限时 180 秒。退出时关闭运行时并清理临时目录。
 4. [main.py](./main.py) 处理 CLI 参数和环境配置。[checks.py](./checks.py) 只用于离线演示。
 
@@ -54,7 +54,7 @@ uv run --locked python main.py "查一下 DEMO-9999"
 
 ```python
 from agent import run_order_agent
-from main import load_deepseek
+from shared.deepseek_config import load_deepseek
 
 config = load_deepseek()
 answer = run_order_agent(

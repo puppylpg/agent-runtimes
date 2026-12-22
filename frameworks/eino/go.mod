@@ -1,4 +1,4 @@
-module example.com/agent-demos/frameworks/eino
+module github.com/puppylpg/agent-runtimes/frameworks/eino
 
 go 1.23.0
 

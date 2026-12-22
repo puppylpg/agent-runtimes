@@ -5,9 +5,13 @@ description = "使用官方 Python Claude Agent SDK 构建和调用订单 Agent"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "agent-demo-shared",
     "claude-agent-sdk==0.2.189",
     "mcp==2.3.0",
 ]
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+agent-demo-shared = { path = "../..", editable = true }

@@ -5,12 +5,11 @@ import json
 import httpx
 
 from agent import DeepSeekClient, run_order_agent
-from tools import ORDERS, SCENARIO
+from shared.deepseek_config import load_deepseek
+from shared.orders import ORDERS, SCENARIO
 
 
 async def check() -> None:
-    from deepseek_config import load_deepseek
-
     config = load_deepseek({
         "DEEPSEEK_API_KEY": "offline-only",
         "DEEPSEEK_MODEL": "offline-model",

@@ -8,7 +8,7 @@ import (
 	"io"
 	"sort"
 
-	"example.com/agent-demos/frameworks/eino/internal/orderdemo"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
 	"github.com/cloudwego/eino/components/tool"
 )
 

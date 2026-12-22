@@ -7,11 +7,11 @@ AgentScope 是 Agent 开发框架，也提供嵌入应用的 SDK。本目录使�
 | `main.py` | 直接组装和调用框架 Agent | `Agent`、`UserMsg`、`reply()` 和框架结束状态 |
 | `sdk_demo.py` | 把框架作为底座，封装自己的订单 Agent SDK | `OrderAgentConfig`、`OrderAgentClient`、`OrderRequest`、`OrderResult` |
 
-两者都读取根目录的 [`../../shared/orders.json`](../../shared/orders.json) 和 [`../../shared/scenario.json`](../../shared/scenario.json)：查询 DEMO-1001（机械键盘，299 元）、DEMO-1002（无线鼠标，129 元），说明状态并计算合计 **428 元**。订单均为虚构数据，金额存储单位为分；两种入口只维护一份查询逻辑。
+两个入口都使用 [订单数据](../../shared/orders.json) 和 [场景配置](../../shared/scenario.json)，查询 DEMO-1001（机械键盘，299 元）、DEMO-1002（无线鼠标，129 元），说明状态并计算合计 **428 元**。这些订单均为虚构数据，金额存储单位为分。
 
 ## 运行两种示例
 
-需要 Python 3.11–3.14 和 [uv](https://docs.astral.sh/uv/)。`.python-version` 选择 Python 3.12，`uv.lock` 锁定依赖。
+需要 Python 3.11–3.14 和 [uv](https://docs.astral.sh/uv/)。`.python-version` 选择 Python 3.12，`uv.lock` 锁定依赖。`uv sync` 会同时安装仓库中的本地共享包，请保留仓库目录结构。
 
 ```bash
 # 从仓库根目录进入
@@ -41,28 +41,32 @@ uv run --locked python sdk_demo.py "查询 DEMO-9999"
 
 ## 直接使用框架
 
-[`agent.py`](./agent.py) 明确组装官方 `Agent`、`ReActConfig`、权限和工具，并执行：
+[`agent.py`](./agent.py) 组装官方 `Agent`、`ReActConfig`、权限和工具。下面节选一次问答的主要步骤。
 
 ```python
 agent = Agent(
     name="order_assistant",
-    system_prompt=SCENARIO["systemPrompt"],
+    system_prompt=load_scenario(config.shared_dir)["systemPrompt"],
     model=model,
-    toolkit=build_toolkit(print_tool_event),
+    toolkit=build_toolkit(print_tool_event, shared_dir=config.shared_dir),
     state=AgentState(permission_context=PermissionContext(mode=PermissionMode.DONT_ASK)),
-    react_config=ReActConfig(max_iters=6),
+    react_config=ReActConfig(max_iters=config.max_iters),
 )
 result = await agent.reply(UserMsg(name="user", content=prompt))
 ```
 
-调用方负责模型连接、超时、框架结果与最终文本的转换。模型适配器和结果转换辅助函数与 SDK 共用，工具经 [`tools.py`](./tools.py) 引用同一份实现。
+调用方负责模型连接、超时、框架结果与最终文本的转换。可以沿着 `build_toolkit` 追踪一次查询。
+
+1. [`order_sdk/_tools.py`](./order_sdk/_tools.py) 读取订单表，用闭包保存订单和回调。AgentScope 的 `FunctionTool` 从函数签名提取参数，模型只需提供 `orderId`。
+2. [`shared/orders.py`](../../shared/orders.py) 的 `lookup_order` 负责校验订单号、查找订单和生成错误码。所有 Python 示例都复用这段业务逻辑。
+3. 适配器把结果序列化成 JSON 文本交回 AgentScope，同时通过 `ToolEvent` 把字典副本发给调用方。两个入口共用 [`display.py`](./display.py) 打印事件，SDK 还会收集已完成的查询。
 
 ## 用框架封装自己的 SDK
 
 [`order_sdk/`](./order_sdk/) 是本仓库中的业务 SDK 源码示例，没有发布到 PyPI。它承担具体职责：
 
 - `models.py` 定义配置、问题请求、答案与工具记录结果、工具事件和错误契约；配置不在 repr 中显示 Key。
-- `_tools.py` 加载共享数据、实现订单查询、用 `FunctionTool` 包装并注册到 `Toolkit`。
+- `_tools.py` 把共享查询封装成 `FunctionTool`，注册到 `Toolkit` 并发送工具事件。
 - `_runtime.py` 选择模型适配器，绑定系统指令和只读工具，设置权限及迭代限制，处理超时与框架结束状态，过滤内部 thinking 与中间文本。
 - `client.py` 管理模型 HTTP 客户端的创建和关闭；每次 `ask()` 创建独立 Agent，避免不同请求串用对话状态，将结果转换成业务类型。
 
@@ -82,7 +86,7 @@ async with OrderAgentClient(config) as client:
 
 SDK 默认不打印工具日志；宿主可传 `on_tool_event` 回调展示调用过程，示例消费者已经这样做。用 `async with` 管理资源，成功、失败和超时后都会关闭 HTTP 客户端；也提供幂等 `aclose()`。关闭后不能再次调用，同一个已打开客户端可顺序处理多个独立请求。
 
-`OrderAgentConfig` 还支持 `max_iters`、`request_timeout`、`run_timeout` 和 `shared_dir`。默认 `shared_dir` 根据源码位置指向仓库根 `shared/`，不依赖当前工作目录。独立复制包时，可直接构造 `OrderAgentConfig(api_key=..., model=..., base_url=..., shared_dir=...)`，显式指定存放两个 JSON 的目录。`from_env()` 还依赖仓库里的 `shared/deepseek_config.py`。
+`OrderAgentConfig` 还支持 `max_iters`、`request_timeout`、`run_timeout` 和 `shared_dir`。两个入口默认读取共享包中的 JSON 文件，不依赖当前工作目录。传入自定义的 `shared_dir` 后，场景指令和工具查询会改用该目录下的 `scenario.json` 和 `orders.json`。将 `order_sdk` 用于其他项目时也需要安装共享包。
 
 ## 运行边界
 
@@ -97,7 +101,7 @@ uv run --locked python main.py --help
 uv run --locked python main.py --check
 uv run --locked python sdk_demo.py --help
 uv run --locked python sdk_demo.py --check
-uv run --locked python -m compileall -q main.py agent.py tools.py sdk_demo.py checks.py order_sdk
+uv run --locked python -m compileall -q main.py agent.py display.py sdk_demo.py checks.py order_sdk
 ```
 
 `main.py --check` 经实际 `Toolkit.call_tool()` 验证工具注册、两笔订单、428 元合计、未知订单和非法格式。

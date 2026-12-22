@@ -40,7 +40,7 @@ client, err := ordersdk.New(ordersdk.Config{
     APIKey:    apiKey,
     BaseURL:   baseURL,
     Model:     model,
-    SharedDir: "/absolute/path/to/agents/shared",
+    SharedDir: "/absolute/path/to/agent-runtimes/shared",
 })
 if err != nil {
     return err
@@ -57,7 +57,7 @@ for _, call := range response.ToolCalls {
 }
 ```
 
-导入路径为 `example.com/agent-demos/frameworks/eino/ordersdk`。它是此本地教学模块的路径，未发布到外部包仓库；同模块中的完整消费者见 [`examples/sdk/main.go`](./examples/sdk/main.go)。
+导入路径为 `github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk`。它是此本地教学模块的路径，未发布到外部包仓库；同模块中的完整消费者见 [`examples/sdk/main.go`](./examples/sdk/main.go)。
 
 - `Config`：显式传入模型配置与 `SharedDir`；可选 `MaxTurns` 默认 6，`Timeout` 默认 3 分钟。SDK 不读取环境变量，也不猜测数据目录。
 - `New`：校验配置并读取订单快照，不发送模型请求。

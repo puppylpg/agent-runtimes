@@ -8,9 +8,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from threading import Thread
 
+from shared.deepseek_config import load_deepseek
+from shared.orders import ORDERS, SCENARIO
+
 from agent import ORDER_TOOL, run_order_agent
-from deepseek_config import load_deepseek
-from tools import ORDERS, SCENARIO
 
 CASES = ("DEMO-1001", "DEMO-1002", "DEMO-9999", "invalid")
 

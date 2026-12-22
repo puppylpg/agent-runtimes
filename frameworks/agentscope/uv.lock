@@ -12,6 +12,15 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "agent-demo-shared"
+version = "0.1.0"
+source = { editable = "../../" }
+
+[package.metadata]
+requires-dist = [{ name = "mcp", marker = "extra == 'mcp'", specifier = "==1.30.0" }]
+provides-extras = ["mcp"]
+
+[[package]]
 name = "agentscope"
 version = "2.0.12"
 source = { registry = "https://pypi.org/simple" }
@@ -58,11 +67,15 @@ name = "agentscope-order-demo"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "agent-demo-shared" },
     { name = "agentscope" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "agentscope", specifier = "==2.0.12" }]
+requires-dist = [
+    { name = "agent-demo-shared", editable = "../../" },
+    { name = "agentscope", specifier = "==2.0.12" },
+]
 
 [[package]]
 name = "aiofiles"

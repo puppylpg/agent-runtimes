@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"example.com/agent-demos/frameworks/eino/ordersdk"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk"
 )
 
 func config(baseURL string) ordersdk.Config {

@@ -5,22 +5,18 @@ import asyncio
 import inspect
 import json
 import os
-from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import tomllib
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared"))
-from deepseek_config import load_deepseek
+from shared.deepseek_config import load_deepseek
+from shared.orders import ORDERS, SCENARIO
 
 
 async def check() -> None:
     """离线分两步检查。先验证交给 Codex 的配置，再用 MCP 客户端直接访问订单服务。"""
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
     from openai_codex import ApprovalMode, AsyncCodex
     from agent import PROVIDER, runtime_config, thread_options
-    from tools import SCENARIO
 
     # 构造和真实运行相同的目录结构，用虚构的配置验证进程隔离和协议设置。
     with TemporaryDirectory() as directory, TemporaryDirectory() as home:
@@ -50,10 +46,17 @@ async def check() -> None:
         assert endpoint["wire_api"] == "responses" and endpoint["env_key"] == "DEEPSEEK_API_KEY"
         assert endpoint["base_url"].rstrip("/") == "https://api.deepseek.com"
         assert not endpoint["requires_openai_auth"] and not endpoint["supports_websockets"]
+        # 直接使用上面交给 Codex 的启动配置，在空目录下验证模块和共享 JSON 都能被找到。
+        total = await check_mcp(servers["orders"], directory)
+    print(f"[检查通过] Python SDK 配置、真实 MCP 子进程、错误路径、合计 {total / 100:g} 元。未启动 Codex 或调用模型。")
 
-    # 用当前虚拟环境启动与真实问答相同的子进程，依次验证握手、发现工具、调用工具。
+
+async def check_mcp(server: dict, cwd: str) -> int:
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
     # 两层上下文确保先结束 MCP 会话，再回收负责传输的管道和子进程。
-    params = StdioServerParameters(command=sys.executable, args=[str(Path(__file__).with_name("tools.py"))])
+    params = StdioServerParameters(command=server["command"], args=server["args"], cwd=cwd)
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -68,10 +71,10 @@ async def check() -> None:
                     assert data["error"] == ("ORDER_NOT_FOUND" if order_id == "DEMO-9999" else "INVALID_ORDER_ID")
                 else:
                     assert not result.isError
-                    assert data["orderId"] == order_id
+                    assert data == {"isDemo": True, **ORDERS[order_id]}
                     total += data["totalAmountCents"]
             assert total == SCENARIO["expectedTotalAmountCents"]
-    print(f"[检查通过] Python SDK 配置、真实 MCP 子进程、错误路径、合计 {total / 100:g} 元；未启动 Codex 或调用模型。")
+            return total
 
 
 def main() -> None:
@@ -87,7 +90,6 @@ def main() -> None:
     deepseek = load_deepseek()
 
     from agent import run_with_timeout
-    from tools import SCENARIO
 
     prompt = " ".join(args.prompt).strip() or SCENARIO["defaultPrompt"]
     # 默认由 SDK 定位配套的 Codex 可执行文件，需要测试其他版本时才指定 CODEX_BIN。

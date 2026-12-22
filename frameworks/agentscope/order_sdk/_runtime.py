@@ -11,8 +11,10 @@ from agentscope.model import DeepSeekChatModel
 from agentscope.permission import PermissionContext, PermissionMode
 from agentscope.state import AgentState
 
-from ._tools import build_toolkit, load_shared
-from .models import DEFAULT_SHARED_DIR, OrderAgentConfig, OrderAgentError, ToolEvent
+from shared.orders import SHARED_DIR, load_scenario
+
+from ._tools import build_toolkit
+from .models import OrderAgentConfig, OrderAgentError, ToolEvent
 
 
 def create_model(config: OrderAgentConfig) -> DeepSeekChatModel:
@@ -29,10 +31,13 @@ def create_model(config: OrderAgentConfig) -> DeepSeekChatModel:
     )
 
 
-def build_agent(model: DeepSeekChatModel, *, max_iters: int = 6, shared_dir: Path = DEFAULT_SHARED_DIR, on_tool_event: Callable[[ToolEvent], None] | None = None) -> Agent:
+def build_agent(
+    model: DeepSeekChatModel, *, max_iters: int = 6, shared_dir: Path = SHARED_DIR,
+    on_tool_event: Callable[[ToolEvent], None] | None = None,
+) -> Agent:
     # 对照原生入口 agent.py。SDK 统一选择角色、权限和工具，再把调用方传入的
     # 迭代上限、数据目录和事件回调应用到这一次会话中。
-    _, scenario = load_shared(shared_dir)
+    scenario = load_scenario(shared_dir)
     return Agent(
         name="order_assistant",
         system_prompt=scenario["systemPrompt"],

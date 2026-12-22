@@ -1,0 +1,17 @@
+[project]
+name = "agent-demo-shared"
+version = "0.1.0"
+description = "Agent SDK 示例共用的订单查询、场景和 DeepSeek 配置"
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+# 只有用 stdio 服务的两个示例需要 FastMCP v1。Claude 由自己的 SDK 注册进程内工具。
+mcp = ["mcp==1.30.0"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "shared"

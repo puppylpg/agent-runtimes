@@ -43,7 +43,8 @@ uv run --locked --no-sync main.py
 
 | 文件 | 内容 |
 | --- | --- |
-| `tools.py` | 读取共享数据，使用 FastMCP 注册 `get_order`，并提供 stdio 服务 |
+| [shared/orders.py](../../shared/orders.py) | 校验订单号、查询订单并返回业务结果 |
+| [shared/order_mcp.py](../../shared/order_mcp.py) | 用 FastMCP 注册 `get_order`，通过 stdio 提供服务。DeepSeek Harness 也使用这个模块 |
 | `agent.py` | SDK 配置、临时工作目录、认证、线程创建与事件处理 |
 | `main.py` | CLI、自定义问题、离线检查和 120 秒超时 |
 
@@ -67,7 +68,7 @@ SDK 管理 Codex 子进程和协议，Codex 管理模型与工具之间的调用
 
 每次问答都会创建两个临时目录，等子进程退出后一起清理。
 
-- `CodexConfig.cwd` 指向空工作区，避免加载本仓库的项目配置。订单工具通过绝对路径启动，仍能找到共享 JSON。
+- `CodexConfig.cwd` 指向空工作区，避免加载本仓库的项目配置。`uv sync --locked` 会把共享包装入项目虚拟环境。Codex 用 `sys.executable` 指定该环境的 Python，再用 `-m shared.order_mcp` 启动工具服务，因此工作目录变化不影响模块加载。
 - `CodexConfig.env` 为 app-server 指定临时的 `CODEX_HOME`，避免混入个人配置中的指令和 MCP 服务。子进程从环境继承 `DEEPSEEK_API_KEY`，命令行只传变量名。父进程的配置与登录记录保持原样。
 
 线程注册 `orders` 服务，只启用 `get_order`。示例还关闭了 shell、搜索、hooks、插件等与订单查询无关的功能。系统和管理员配置仍然生效。
@@ -77,10 +78,10 @@ SDK 管理 Codex 子进程和协议，Codex 管理模型与工具之间的调用
 ```bash
 uv run main.py --help
 uv run main.py --check
-uv run python -m compileall -q main.py agent.py tools.py
+uv run python -m compileall -q main.py agent.py ../../shared
 ```
 
-`--check` 用虚构配置验证提供方、模型、Responses 端点、临时目录、凭据变量和 MCP 工具列表。它会启动 FastMCP 子进程，经 MCP 协议调用工具，检查两笔订单、合计金额、订单不存在和格式错误。检查不读取用户 Codex 配置，不启动 Codex app-server，也不请求模型。
+`--check` 用虚构配置验证提供方、模型、Responses 端点、临时目录、凭据变量和 MCP 工具列表。它从线程配置中提取实际的启动命令与参数，在空目录中启动 FastMCP 子进程，经 MCP 协议调用工具，检查两笔订单、合计金额、订单不存在和格式错误。检查不读取用户 Codex 配置，不启动 Codex app-server，也不请求模型。
 
 离线检查通过不代表真实 API 已连通。运行真实任务前需要有效 API Key、可用模型以及正常的 Codex runtime。复制项目时请保留与 `shared/` 的相对位置。
 

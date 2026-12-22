@@ -1,6 +1,6 @@
-# Agent SDK 与开发框架示例集
+# agent-runtimes
 
-用不同 Agent SDK / 开发框架实现同一个订单查询助手。仓库分成 `frameworks/` 和 `sdks/` 两大类，是因为它们的**主要定位，以及开发者对 Agent 运行机制的控制边界不同**：
+用同一个订单查询助手，对比七种 Agent SDK 和开发框架如何组织模型与工具之间的执行循环。仓库按**谁负责搭建 Agent 运行时**分成两类。
 
 | 目录 | 定位 | 开发者主要做什么 | 本仓库中的项目 |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ SDK 与框架的能力可以重叠：框架可以通过 SDK 形式交付，Claud
 
 ## 第一次运行
 
-建议先从 OpenAI Agents SDK 开始。这个例子把订单工具、Agent 定义和执行入口拆成三个文件，沿着一次问答就能看到它们如何配合。安装 [uv](https://docs.astral.sh/uv/) 后，从仓库根目录执行以下命令。
+建议先从 OpenAI Agents SDK 开始。代码中的 `from agents import Agent` 来自第三方依赖 [`openai-agents`](./frameworks/openai-agents-sdk/pyproject.toml)。仓库自己的代码用 `from shared import orders` 引入订单工具。安装 [uv](https://docs.astral.sh/uv/) 后，从仓库根目录执行以下命令。
 
 ```bash
 cd frameworks/openai-agents-sdk
@@ -32,11 +32,11 @@ uv run --locked python main.py
 
 带着这三个问题读源码。
 
-1. **模型怎么知道能查订单？** [tools.py](./frameworks/openai-agents-sdk/tools.py) 用 `@function_tool` 把 Python 函数注册成工具。函数名、参数类型和说明会出现在工具定义中，订单数据留在本地。
+1. **模型怎么知道能查订单？** [agent.py](./frameworks/openai-agents-sdk/agent.py) 用 `@function_tool` 包装[共享查询函数](./shared/orders.py)。函数名、参数类型和说明会出现在工具定义中，订单数据留在本地。
 2. **谁决定要查哪笔订单？** [agent.py](./frameworks/openai-agents-sdk/agent.py) 把指令和工具交给 Agent。模型读到问题和工具定义后，给出工具名及参数。Runner 根据参数执行本地函数，把查询结果交回模型。一次模型回复可以包含多次工具调用。
 3. **怎么分辨工具结果和最终回答？** [main.py](./frameworks/openai-agents-sdk/main.py) 提交用户问题并打印最终文本。运行中先看 `[调用工具]` 和 `[工具结果]`，再看 `[最终回答]`。工具返回的 `totalAmountCents` 单位是分，模型要把金额换算为元再求和。
 
-接下来可以对照 [Claude 的进程内 MCP 工具](./sdks/claude-sdk/tools.py) 和 [Codex 的独立 MCP 进程](./sdks/codex-sdk/tools.py)，再看 [Eino 的 Go 客户端](./frameworks/eino/ordersdk/client.go) 和 [AgentScope 的 Python 客户端](./frameworks/agentscope/order_sdk/client.py) 如何把执行过程封装成业务接口。
+接下来可以对照 [Claude 的进程内 MCP 工具](./sdks/claude-sdk/claude_mcp.py) 和 [Codex、DeepSeek Harness 共用的独立 MCP 进程](./shared/order_mcp.py)，再看 [Eino 的 Go 客户端](./frameworks/eino/ordersdk/client.go) 和 [AgentScope 的 Python 客户端](./frameworks/agentscope/order_sdk/client.py) 如何把执行过程封装成业务接口。
 
 ## 一次配置，运行全部示例
 
@@ -63,7 +63,7 @@ uv run --locked python main.py
 ## 目录与示例
 
 ```text
-agents/
+agent-runtimes/
 ├── sdks/                         # 接入封装好的 Agent 运行能力
 │   ├── claude-sdk/               # Python
 │   ├── codex-sdk/                # Python
@@ -73,7 +73,8 @@ agents/
 │   ├── google-adk/               # Python
 │   ├── eino/                     # Go：原生入口 + ordersdk + 消费示例
 │   └── agentscope/               # Python：原生入口 + order_sdk + 消费示例
-├── shared/                       # 订单、场景和 Python 模型配置
+├── pyproject.toml                # 声明 Python 本地依赖 agent-demo-shared
+├── shared/                       # 订单、场景、查询函数、MCP 服务和模型配置
 └── scripts/check.py              # 统一离线检查
 ```
 
@@ -86,6 +87,23 @@ agents/
 | [frameworks/google-adk](./frameworks/google-adk/README.md) | Python | Google ADK | `OpenAILlm`、`Runner` + `FunctionTool` |
 | [frameworks/eino](./frameworks/eino/README.md) | Go | CloudWeGo Eino ADK | `ChatModelAgent` / `Runner` + `InferTool`；封装 `ordersdk` |
 | [frameworks/agentscope](./frameworks/agentscope/README.md) | Python | AgentScope 2.x | `Agent` / `Toolkit` + `FunctionTool`；封装 `order_sdk` |
+
+## 一份订单查询，怎样接入不同的运行时
+
+六个 Python 项目通过各自的 `pyproject.toml` 引用[仓库根目录的本地包](./pyproject.toml) `agent-demo-shared`。在子项目里运行 `uv sync --locked` 就会以可编辑方式安装它。修改 [`shared/orders.py`](./shared/orders.py) 后，再次运行任意 Python 示例都会用到新逻辑。
+
+`lookup_order` 负责校验订单号、查表和返回错误码。默认工具 `get_order(orderId)` 固定使用演示数据，模型只需要填写订单号。各示例保留运行时要求的接入代码。
+
+| 示例 | 共享查询怎样变成工具 |
+| --- | --- |
+| [Google ADK](./frameworks/google-adk/agent.py) | 直接把 `get_order` 交给 `FunctionTool`，ADK 接收字典结果 |
+| [OpenAI Agents SDK](./frameworks/openai-agents-sdk/agent.py) | 用 `@function_tool` 注册，打印调用过程并返回 JSON 文本 |
+| [AgentScope](./frameworks/agentscope/order_sdk/_tools.py) | 把指定目录的订单表传给 `lookup_order`，通过 `Toolkit` 注册，并向业务方发送工具事件 |
+| [Claude Agent SDK](./sdks/claude-sdk/claude_mcp.py) | 在进程内把字典转换成文本块和 `is_error` 标志 |
+| [Codex、DeepSeek Harness](./shared/order_mcp.py) | 两者都执行 `python -m shared.order_mcp`，用同一份 FastMCP 服务代码通过 stdio 传递请求和结果 |
+| [Eino](./frameworks/eino/internal/orderdemo/tool.go) | 直接入口和自有 SDK 共用 Go 的 `Lookup` 函数与 `InferTool`，读取相同的订单和场景 JSON |
+
+例如，想改订单号的校验规则，只需改 Python 的 [`lookup_order`](./shared/orders.py) 和 Go 的 [`Lookup`](./frameworks/eino/internal/orderdemo/data.go)。想改 Claude 返回的内容块格式，只需改 Claude 的适配器。
 
 ## 语言选择
 
@@ -141,7 +159,7 @@ agents/
 | AgentScope：直接构建 | `uv sync --locked` | `uv run --locked python main.py --check` | `uv run --locked python main.py` |
 | AgentScope：自有 SDK | 同上 | `uv run --locked python sdk_demo.py --check` | `uv run --locked python sdk_demo.py` |
 
-Python 示例通过 uv 选择 Python 3.12，Eino 要求 Go 1.23+。请保留各子目录与 `shared/` 的相对位置。Claude、Codex 和 DeepSeek Harness 的标准 Python 安装会带上所需运行时。
+Python 示例通过 uv 选择 Python 3.12，Eino 要求 Go 1.23+。请保留根目录的 `pyproject.toml`、`shared/` 和各子项目的相对位置。Claude、Codex 和 DeepSeek Harness 的标准 Python 安装会带上所需运行时。
 
 每个项目都支持自定义问题和 `--help`。各入口共享上面的 DeepSeek 配置，无需再准备各 SDK 厂商的模型密钥。
 

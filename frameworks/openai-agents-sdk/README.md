@@ -1,6 +1,6 @@
 # OpenAI Agents SDK：Python 订单助手
 
-用官方 `openai-agents` 的 `Agent`、`function_tool` 和 `Runner` 演示 Agent 的定义、工具调用与最终回答。工具执行和下一轮模型调用由 SDK 管理。
+依赖名是 `openai-agents`，代码里用 `from agents import ...` 导入。示例用它的 `Agent`、`function_tool` 和 `Runner` 演示 Agent 的定义、工具调用与最终回答。工具执行和下一轮模型调用由 SDK 管理。
 
 本项目与其他示例读取同一份 [`../../shared/orders.json`](../../shared/orders.json) 和 [`../../shared/scenario.json`](../../shared/scenario.json)：查询 DEMO-1001、DEMO-1002，说明商品、金额和状态，合计 **428 元**。订单均为虚构数据，金额存储单位为分。运行时保留仓库中的 `shared` 目录。
 
@@ -32,8 +32,8 @@ uv run --locked python main.py "查询 DEMO-9999"
 
 ## 看代码
 
-- [`tools.py`](./tools.py)：读取共享 JSON，定义查询函数，再通过 `@function_tool` 从类型注解和文档字符串生成工具描述与参数 schema。工具返回结构化 JSON 字符串，未知订单和非法格式使用 `error` 字段。
-- [`agent.py`](./agent.py)：`Agent(...)` 绑定提示词、模型和工具；`Runner.run(..., max_turns=6)` 执行完整 Agent 循环。使用上下文管理器关闭 API 客户端，关闭额外的 tracing 上传。
+- [`shared/orders.py`](../../shared/orders.py) 实现校验和订单查询，返回 Python 字典。所有 Python 示例都用这一份业务规则。
+- [`agent.py`](./agent.py) 用 `@function_tool` 注册工具，把共享函数的结果序列化为 JSON。再用 `Agent(...)` 绑定提示词、模型和工具，由 `Runner.run(..., max_turns=6)` 执行完整的 Agent 循环。
 - [`main.py`](./main.py)：读取配置和问题，调用 Agent，展示工具调用、工具结果与最终回答；失败以非零状态码退出。
 
 CLI 会在工具执行时打印日志，最终回答完成后统一展示，未实现逐 token 输出。每次命令都是独立调用，不续接历史会话。最多 6 轮模型调用不等于费用上限。
@@ -57,7 +57,7 @@ DEMO-1002：无线鼠标，129 元，已发货。
 ```bash
 uv run --locked python main.py --help
 uv run --locked python main.py --check
-uv run --locked python -m compileall -q main.py agent.py tools.py
+uv run --locked python -m compileall -q main.py agent.py
 ```
 
 `--check` 直接执行 SDK 包装后的本地工具，验证两笔订单、合计金额、未知订单和非法格式，不读取 `.env`、不调用模型。检查通过不能证明 API Key、网络或真实模型调用可用。

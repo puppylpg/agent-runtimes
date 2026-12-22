@@ -12,7 +12,7 @@ from google.adk.tools import FunctionTool
 from google.genai import types
 from openai import AsyncOpenAI
 
-from tools import SCENARIO, get_order
+from shared.orders import SCENARIO, get_order
 
 APP_NAME = "order_demo"
 

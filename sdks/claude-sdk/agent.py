@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, Message, ResultMessage
 
-from tools import create_order_server, load_shared
+from shared.orders import SCENARIO
+from claude_mcp import create_order_server
 
 
 def create_agent_options(*, api_key: str, model: str, base_url: str, config_dir: str) -> ClaudeAgentOptions:
@@ -16,7 +17,6 @@ def create_agent_options(*, api_key: str, model: str, base_url: str, config_dir:
     """
     if not all(value.strip() for value in (api_key, model, base_url)):
         raise ValueError("DeepSeek API Key、模型名和 Messages 根地址不能为空")
-    orders, scenario = load_shared()
     return ClaudeAgentOptions(
         model=model,
         # SDK 将 env 覆盖到 Claude Code 子进程，不改用户的 zsh 和 Claude 配置。
@@ -45,8 +45,8 @@ def create_agent_options(*, api_key: str, model: str, base_url: str, config_dir:
             "CLAUDE_CODE_USE_ANTHROPIC_AWS": "0",
             "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD": "0",
         },
-        system_prompt=scenario["systemPrompt"],
-        mcp_servers={"orders": create_order_server(orders)},
+        system_prompt=SCENARIO["systemPrompt"],
+        mcp_servers={"orders": create_order_server()},
         # 先注册服务，再单独设置可用工具和调用权限。Claude Code 按
         # mcp__服务名__工具名 区分不同 MCP 服务里可能出现的同名工具。
         # 空 tools 列表关闭内置工具，allowed_tools 预批准订单查询。

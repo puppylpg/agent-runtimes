@@ -4,13 +4,10 @@ import argparse
 import asyncio
 from contextlib import aclosing
 import json
-from pathlib import Path
 import sys
 
-from tools import SCENARIO
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared"))
-from deepseek_config import DeepSeekConfig, load_deepseek
+from shared.deepseek_config import DeepSeekConfig, load_deepseek
+from shared.orders import SCENARIO
 
 
 async def run(prompt: str, config: DeepSeekConfig) -> None:

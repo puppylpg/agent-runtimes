@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"example.com/agent-demos/frameworks/eino/internal/deepseek"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/deepseek"
 	"github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/components/tool"

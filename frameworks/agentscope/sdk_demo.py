@@ -2,25 +2,18 @@
 
 import argparse
 import asyncio
-import json
 import sys
 
-from order_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest, OrderResult, ToolEvent
+from shared.orders import load_scenario
 
-
-def show_tool_event(event: ToolEvent) -> None:
-    # SDK 将过程通知归纳成开始和完成两个阶段，业务代码可用它们更新界面。
-    # 每次查询有两条通知，最终结果里的 tool_calls 只记录完成的那一条。
-    if event.phase == "started":
-        print(f"[调用工具] {event.name} {json.dumps(event.arguments, ensure_ascii=False)}")
-    else:
-        print(f"[工具结果] {json.dumps(event.result, ensure_ascii=False)}")
+from display import print_tool_event
+from order_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest, OrderResult
 
 
 async def answer_order_question(question: str, config: OrderAgentConfig) -> OrderResult:
     # 在异步应用中直接 await 本函数即可。async with 负责初始化和释放模型连接。
     # 如需连续处理多个独立问题，可以在同一上下文内多次调用 client.ask()。
-    async with OrderAgentClient(config, on_tool_event=show_tool_event) as client:
+    async with OrderAgentClient(config, on_tool_event=print_tool_event) as client:
         return await client.ask(OrderRequest(question=question))
 
 
@@ -36,8 +29,7 @@ def main() -> None:
 
     config = OrderAgentConfig.from_env()
     # 默认问题属于这个命令行示例。SDK 接收明确的 OrderRequest，也能给其他应用复用。
-    scenario_path = config.shared_dir / "scenario.json"
-    question = " ".join(args.prompt).strip() or json.loads(scenario_path.read_text(encoding="utf-8"))["defaultPrompt"]
+    question = " ".join(args.prompt).strip() or load_scenario(config.shared_dir)["defaultPrompt"]
     print(f"[用户] {question}\n[自有 SDK 已启动] model={config.model}")
     result = asyncio.run(answer_order_question(question, config))
     print(f"\n[最终回答]\n{result.answer}")

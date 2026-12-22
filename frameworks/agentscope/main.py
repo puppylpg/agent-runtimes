@@ -5,8 +5,9 @@ import asyncio
 import json
 import sys
 
+from shared.orders import SCENARIO, load_scenario
+
 from order_sdk import OrderAgentConfig
-from tools import SCENARIO
 
 
 async def check_tools() -> None:
@@ -14,7 +15,8 @@ async def check_tools() -> None:
     from agentscope.state import AgentState
     from agentscope.tool import ToolResponse
 
-    from tools import build_toolkit, print_tool_event
+    from display import print_tool_event
+    from order_sdk._tools import build_toolkit
 
     toolkit = build_toolkit(print_tool_event)
     # 从模型能看到的工具定义入手，检查 Python 函数是否按预期名称注册。
@@ -60,7 +62,7 @@ def main() -> None:
         return
 
     config = OrderAgentConfig.from_env()
-    prompt = " ".join(args.prompt).strip() or SCENARIO["defaultPrompt"]
+    prompt = " ".join(args.prompt).strip() or load_scenario(config.shared_dir)["defaultPrompt"]
 
     from agent import run_order_agent
 
