@@ -1,0 +1,177 @@
+# Agent SDK 与开发框架示例集
+
+用不同 Agent SDK / 开发框架实现同一个订单查询助手。仓库分成 `frameworks/` 和 `sdks/` 两大类，是因为它们的**主要定位，以及开发者对 Agent 运行机制的控制边界不同**：
+
+| 目录 | 定位 | 开发者主要做什么 | 本仓库中的项目 |
+| --- | --- | --- | --- |
+| `frameworks/` | 构建 Agent 的开发框架，也可以作为开发自有 Agent SDK 的底座 | 在应用代码中组合模型、工具、状态与执行编排，构建 Agent / Harness；进一步封装配置、请求和结果接口，形成自己的 SDK | Eino、AgentScope、OpenAI Agents SDK、Google ADK |
+| `sdks/` | 接入已有 Agent 运行能力的 SDK | 用指令、工具、权限和会话等公开接口定制 Agent | Claude Agent SDK、Codex SDK、DeepSeek Harness SDK |
+
+`frameworks/` 提供构建 Agent 的组件、抽象与运行机制，让开发者在自己的程序中组织这些能力。OpenAI Agents SDK 和 Google ADK 都提供应用侧 Agent 的定义、工具接入和执行编排能力，因此与 Eino、AgentScope 一起归入这一类；产品名称中包含 SDK 或 ADK，不影响这里的归类。
+
+`sdks/` 中的示例分别调用 Claude Code、Codex 和 DeepSeek Harness 的 Agent 运行时。以 DeepSeek 为例，Python SDK 启动 `dsh`，用配置补丁接入订单工具，由 `dsh` 执行模型和工具之间的调用循环。DeepSeek Harness 本身也支持插件组合，这里按示例使用的 Python 客户端接口归类。
+
+SDK 与框架的能力可以重叠：框架可以通过 SDK 形式交付，Claude / Codex SDK 也可以再封装成自己的业务 SDK。这里的分类依据是**主要定位和控制边界**；“开发 Agent SDK 的框架”描述的是框架可以承担的用途。
+
+所有示例统一调用 **DeepSeek**。每个子项目保留自己的 Agent SDK 或框架，共用订单数据、提示词和模型配置，方便比较同一个任务在不同运行环境下的实现。
+
+## 第一次运行
+
+建议先从 OpenAI Agents SDK 开始。这个例子把订单工具、Agent 定义和执行入口拆成三个文件，沿着一次问答就能看到它们如何配合。安装 [uv](https://docs.astral.sh/uv/) 后，从仓库根目录执行以下命令。
+
+```bash
+cd frameworks/openai-agents-sdk
+uv sync --locked
+
+# 第一步只验证工具和本地数据，无需 API Key。
+uv run --locked python main.py --check
+
+# 在终端导出下文的 DeepSeek 环境变量后，再执行这一步。真实调用会计费。
+uv run --locked python main.py
+```
+
+带着这三个问题读源码。
+
+1. **模型怎么知道能查订单？** [tools.py](./frameworks/openai-agents-sdk/tools.py) 用 `@function_tool` 把 Python 函数注册成工具。函数名、参数类型和说明会出现在工具定义中，订单数据留在本地。
+2. **谁决定要查哪笔订单？** [agent.py](./frameworks/openai-agents-sdk/agent.py) 把指令和工具交给 Agent。模型读到问题和工具定义后，给出工具名及参数。Runner 根据参数执行本地函数，把查询结果交回模型。一次模型回复可以包含多次工具调用。
+3. **怎么分辨工具结果和最终回答？** [main.py](./frameworks/openai-agents-sdk/main.py) 提交用户问题并打印最终文本。运行中先看 `[调用工具]` 和 `[工具结果]`，再看 `[最终回答]`。工具返回的 `totalAmountCents` 单位是分，模型要把金额换算为元再求和。
+
+接下来可以对照 [Claude 的进程内 MCP 工具](./sdks/claude-sdk/tools.py) 和 [Codex 的独立 MCP 进程](./sdks/codex-sdk/tools.py)，再看 [Eino 的 Go 客户端](./frameworks/eino/ordersdk/client.go) 和 [AgentScope 的 Python 客户端](./frameworks/agentscope/order_sdk/client.py) 如何把执行过程封装成业务接口。
+
+## 一次配置，运行全部示例
+
+七个项目的九个入口都从启动进程继承环境变量。如果已经在 `~/.zshrc` 里用 `export` 导出了这三项，直接从该终端运行即可。刚改完配置时，新开一个 zsh 终端或在当前终端执行 `source ~/.zshrc`。从 IDE 启动时也要让运行进程继承相同的环境。示例不会自行执行 shell 配置或加载项目 `.env`。
+
+| 变量 | 用途 | 未设置时 |
+| --- | --- | --- |
+| `DEEPSEEK_API_KEY` | DeepSeek API 密钥 | 真实调用前报错，`--check` 无需密钥 |
+| `DEEPSEEK_MODEL` | 所有入口使用同一个模型 ID，例如 `deepseek-v4-pro` | `deepseek-flash` |
+| `DEEPSEEK_BASE_URL` | OpenAI 兼容的 API 根地址 | `https://api.deepseek.com` |
+
+使用 DeepSeek 官方服务时，只需设置一个根地址 `https://api.deepseek.com`。程序也接受官方地址末尾的 `/v1`，并按各运行时的协议选择请求路径。
+
+| 协议 | 示例 | 官方请求路径 |
+| --- | --- | --- |
+| [Chat Completions](https://api-docs.deepseek.com/zh-cn/) | OpenAI Agents SDK、Google ADK、Eino、AgentScope | `/chat/completions` |
+| [Responses](https://api-docs.deepseek.com/zh-cn/guides/responses_api/) | Codex SDK | `/responses` |
+| [Messages](https://api-docs.deepseek.com/zh-cn/guides/anthropic_api/) | Claude Agent SDK、DeepSeek Harness SDK | `/anthropic/v1/messages` |
+
+四个框架的 Chat Completions 示例显式使用[非思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)，多轮工具调用时无需额外回传 `reasoning_content`。三个 SDK 由各自的运行时处理协议细节。
+
+如果使用自建网关，网关需要支持相应协议。Chat Completions 和 Responses 保留网关前缀，Messages 将末尾的 `/v1` 换为 `/anthropic`，或在根地址后追加 `/anthropic`。只支持 Chat Completions 的网关无法覆盖全部示例。配置逻辑见 [Python 公共配置](./shared/deepseek_config.py) 和 [Go 配置](./frameworks/eino/internal/deepseek/config.go)。
+
+## 目录与示例
+
+```text
+agents/
+├── sdks/                         # 接入封装好的 Agent 运行能力
+│   ├── claude-sdk/               # Python
+│   ├── codex-sdk/                # Python
+│   └── deepseek-harness-sdk/     # Python
+├── frameworks/                   # 构建 Agent，可作为自有 SDK 的底座
+│   ├── openai-agents-sdk/        # Python
+│   ├── google-adk/               # Python
+│   ├── eino/                     # Go：原生入口 + ordersdk + 消费示例
+│   └── agentscope/               # Python：原生入口 + order_sdk + 消费示例
+├── shared/                       # 订单、场景和 Python 模型配置
+└── scripts/check.py              # 统一离线检查
+```
+
+| 子项目 | 语言 | SDK / 框架 | Agent 入口与工具方式 |
+| --- | --- | --- | --- |
+| [sdks/claude-sdk](./sdks/claude-sdk/README.md) | Python | Claude Agent SDK | `ClaudeSDKClient` + 进程内 MCP 工具 |
+| [sdks/codex-sdk](./sdks/codex-sdk/README.md) | Python | Codex SDK | `AsyncCodex` / app-server + stdio MCP 工具 |
+| [sdks/deepseek-harness-sdk](./sdks/deepseek-harness-sdk/README.md) | Python | DeepSeek Harness SDK | `DeepSeekHarness` / `sdk-minimal` + stdio MCP 工具 |
+| [frameworks/openai-agents-sdk](./frameworks/openai-agents-sdk/README.md) | Python | OpenAI Agents SDK | `Agent` / `Runner` + `@function_tool` |
+| [frameworks/google-adk](./frameworks/google-adk/README.md) | Python | Google ADK | `OpenAILlm`、`Runner` + `FunctionTool` |
+| [frameworks/eino](./frameworks/eino/README.md) | Go | CloudWeGo Eino ADK | `ChatModelAgent` / `Runner` + `InferTool`；封装 `ordersdk` |
+| [frameworks/agentscope](./frameworks/agentscope/README.md) | Python | AgentScope 2.x | `Agent` / `Toolkit` + `FunctionTool`；封装 `order_sdk` |
+
+## 语言选择
+
+本仓库优先使用官方支持的 **Python 或 Go**，每个项目使用对应 SDK / 框架的原生接口。
+
+- Claude、Codex 和 DeepSeek Harness 使用各自的官方 Python SDK，展示如何启动和调用 Agent 运行时。
+- OpenAI Agents SDK、Google ADK 和 AgentScope 使用 Python，展示 Python 函数如何成为工具。
+- Eino 使用 Go，展示结构体 schema 与 Go 工具函数的接入。
+
+## 所有项目演示同一件事
+
+默认问题：
+
+> 请查询 DEMO-1001 和 DEMO-1002，分别说明商品、金额和订单状态，并计算两笔订单的合计金额。
+
+| 订单 | 商品 | 金额 | 状态 |
+| --- | --- | --- | --- |
+| DEMO-1001 | 机械键盘 × 1 | 299 元 | 待发货 |
+| DEMO-1002 | 无线鼠标 × 1 | 129 元 | 已发货 |
+
+每个项目都定义 `get_order(orderId)` 工具。模型需要实际调用工具、读取结果，再给出 **428 元**的合计；未知订单返回 `ORDER_NOT_FOUND`，非法格式返回 `INVALID_ORDER_ID`。所有数据均为虚构。
+
+- [`shared/orders.json`](./shared/orders.json)：统一订单，金额单位为分。
+- [`shared/scenario.json`](./shared/scenario.json)：统一提示词、默认任务和预期合计。
+
+### 怎样核对一次真实调用
+
+本仓库的 9 个入口使用 `deepseek-v4-pro` 实测默认问题时，每个入口都成功调用了两次 `get_order`，分别查到上述两笔订单，并回答合计 **428 元**。下面节选一次调用的关键字段，省略了其余返回值。
+
+```text
+[调用工具] get_order {"orderId": "DEMO-1001"}
+[工具结果] {"orderId": "DEMO-1001", "totalAmountCents": 29900, "status": "待发货"}
+[调用工具] get_order {"orderId": "DEMO-1002"}
+[工具结果] {"orderId": "DEMO-1002", "totalAmountCents": 12900, "status": "已发货"}
+[最终回答] 两笔订单合计 428.00 元。
+```
+
+不同运行时可能给工具名加上 `mcp__orders__` 前缀，也可能先发出两个调用再依次返回结果。核对时按订单号匹配参数和返回值。可以再试一次“查询 DEMO-9999”，观察模型怎样根据工具返回的 `ORDER_NOT_FOUND` 解释查询失败的原因。
+
+## 开始运行
+
+进入所选子目录安装依赖，再运行本地检查；以下检查命令都不请求真实模型：
+
+| 项目 | 安装依赖（在子目录内） | 本地检查 | 真实调用 |
+| --- | --- | --- | --- |
+| Claude | `uv sync --locked` | `uv run --locked python main.py --check` | `uv run --locked python main.py` |
+| Codex | `uv sync --locked` | `uv run --locked python main.py --check` | `uv run --locked python main.py` |
+| DeepSeek Harness | `uv sync --locked` | `uv run --locked python main.py --check` | `uv run --locked python main.py` |
+| OpenAI Agents | `uv sync --locked` | `uv run --locked python main.py --check` | `uv run --locked python main.py` |
+| Google ADK | `uv sync --locked` | `uv run --locked python main.py --check` | `uv run --locked python main.py` |
+| Eino：直接构建 | `go mod download` | `go run . --check` | `go run .` |
+| Eino：自有 SDK | 同上 | `go run ./examples/sdk --check` | `go run ./examples/sdk` |
+| AgentScope：直接构建 | `uv sync --locked` | `uv run --locked python main.py --check` | `uv run --locked python main.py` |
+| AgentScope：自有 SDK | 同上 | `uv run --locked python sdk_demo.py --check` | `uv run --locked python sdk_demo.py` |
+
+Python 示例通过 uv 选择 Python 3.12，Eino 要求 Go 1.23+。请保留各子目录与 `shared/` 的相对位置。Claude、Codex 和 DeepSeek Harness 的标准 Python 安装会带上所需运行时。
+
+每个项目都支持自定义问题和 `--help`。各入口共享上面的 DeepSeek 配置，无需再准备各 SDK 厂商的模型密钥。
+
+依赖安装后，也可以从仓库根目录统一检查（使用已有虚拟环境，不自动下载或同步依赖）：
+
+```bash
+python3 scripts/check.py
+```
+
+该命令检查 Python 编译、Go 构建与测试、工具调度及错误处理。Google ADK、DeepSeek Harness 和两套自有 SDK 还使用本地模拟模型响应验证执行循环。检查不请求真实模型。真实调用需要有效的 Key、模型权限和网络，按 DeepSeek 的服务规则计费。
+
+## Eino 与 AgentScope 的两种用法
+
+Eino 与 AgentScope 这两个示例进一步展示了从直接使用框架到封装自有 SDK 的关系：
+
+```text
+直接构建：  演示入口 → 框架的 Agent / 模型 / 工具 / Runner → 订单结果
+封装 SDK：  业务调用示例 → 自有 SDK 的配置、请求和结果接口 → 框架实现 → 订单结果
+```
+
+先阅读直接构建入口，了解框架的原生 API；再阅读 SDK 的实现和消费入口，观察哪些约定被封装起来。自有 SDK 负责组织模型、工具、执行限制和结果处理，业务调用示例通过自己的接口发起请求，不需要直接导入 Eino 或 AgentScope 的类型。两种用法使用相同的订单工具和共享数据。
+
+这里的自有 SDK 是本地可复用模块，尚未发布到包仓库；重点是演示框架如何成为业务 SDK 的底座。
+
+## 官方资料
+
+- [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview)
+- [Codex SDK](https://developers.openai.com/codex/sdk)
+- [DeepSeek Harness Python SDK](https://github.com/deepseek-ai/deepseek-harness/blob/master/python/sdk/README.zh.md)
+- [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/)
+- [Google ADK](https://adk.dev/)
+- [Eino](https://www.cloudwego.io/docs/eino/)
+- [AgentScope](https://github.com/agentscope-ai/agentscope)

@@ -1,0 +1,62 @@
+"""从仓库根目录运行全部离线检查；先按各项目 README 安装依赖。"""
+
+from pathlib import Path
+import os
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+# 六个项目分别锁定依赖。每条命令在子项目目录运行，uv 才会选到相应的环境。
+python_projects = [
+    "sdks/claude-sdk",
+    "sdks/codex-sdk",
+    "sdks/deepseek-harness-sdk",
+    "frameworks/openai-agents-sdk",
+    "frameworks/google-adk",
+    "frameworks/agentscope",
+]
+checks = []
+for project in python_projects:
+    project_dir = ROOT / project
+    source_files = []
+    for directory, subdirs, filenames in os.walk(project_dir):
+        # 原地修改 subdirs 来控制 os.walk 下一层遍历范围。跳过 .venv 中的第三方源码，
+        # 仍递归检查 order_sdk 等子包，防止只检查到 CLI 入口。
+        subdirs[:] = [name for name in subdirs if not name.startswith(".") and name != "__pycache__"]
+        source_files.extend(
+            str((Path(directory) / name).relative_to(project_dir))
+            for name in filenames if name.endswith(".py")
+        )
+    source_files.sort()
+    if not source_files:
+        sys.exit(f"{project} 缺少 Python 源文件。")
+    # compileall 发现语法错误，--check 再走各框架的工具注册和调用逻辑。
+    checks.append((project, ["uv", "run", "--locked", "--no-sync", "python", "-m", "compileall", "-q", *source_files]))
+    checks.append((project, ["uv", "run", "--locked", "--no-sync", "python", "main.py", "--check"]))
+
+# AgentScope 和 Eino 各有一个封装后的 SDK 消费入口，单独检查它们的请求和结果转换。
+checks.extend([
+    ("frameworks/agentscope", ["uv", "run", "--locked", "--no-sync", "python", "sdk_demo.py", "--check"]),
+    ("frameworks/eino", ["go", "vet", "./..."]),
+    ("frameworks/eino", ["go", "build", "./..."]),
+    ("frameworks/eino", ["go", "test", "./..."]),
+    ("frameworks/eino", ["go", "run", ".", "--check"]),
+    ("frameworks/eino", ["go", "run", "./examples/sdk", "--check"]),
+])
+
+# 即使用户在终端导出了真实 Key，离线检查的子进程也只使用示例内的测试配置。
+# 复制环境再删除变量，不影响当前终端后续的真实调用。
+check_env = os.environ.copy()
+for name in ("DEEPSEEK_API_KEY", "DEEPSEEK_MODEL", "DEEPSEEK_BASE_URL"):
+    check_env.pop(name, None)
+
+for project, command in checks:
+    print(f"\n[{project}] {' '.join(command)}", flush=True)
+    try:
+        # 子命令返回非零时立即停在出错的项目，便于复制刚才打印的命令单独排查。
+        subprocess.run(command, cwd=ROOT / project, env=check_env, check=True)
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"检查失败：{error}", file=sys.stderr)
+        sys.exit(1)
+
+print("\n全部本地检查通过；未调用真实模型。")

@@ -1,0 +1,13 @@
+[project]
+name = "google-adk-order-demo"
+version = "0.1.0"
+description = "使用 Google ADK 和 DeepSeek 构建订单查询 Agent"
+requires-python = ">=3.11"
+dependencies = [
+  "google-adk[openai]==2.15.1",
+  "openai>=2.20,<3",
+  "httpx>=0.28,<1",
+]
+
+[tool.uv]
+package = false

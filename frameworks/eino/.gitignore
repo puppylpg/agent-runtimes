@@ -1,0 +1,4 @@
+# 在模块根目录直接运行 go build . 或 go build ./examples/sdk 生成的二进制文件。
+/eino
+/sdk
+/eino-sdk

@@ -1,0 +1,43 @@
+# 本地凭据和运行时配置。示例通过环境变量读取 Key。
+.env
+.env.*
+!.env.example
+.envrc
+.direnv/
+*.pem
+*.key
+.claude/
+.codex/
+.codex-demo/
+.dsh/
+
+# 保留 .python-version、uv.lock、go.mod 和 go.sum，方便复现依赖。
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+
+# 编译、构建和临时运行产物
+bin/
+build/
+dist/
+node_modules/
+*.tsbuildinfo
+*.test
+coverage.out
+*.log
+logs/
+
+# 编辑器与系统文件
+.DS_Store
+.idea/
+.openidea/
+.vscode/
+*.swp

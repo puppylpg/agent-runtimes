@@ -1,0 +1,83 @@
+// 使用外部测试包，从业务调用方的角度验证公开接口，不依赖 Client 的私有字段。
+package ordersdk_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"example.com/agent-demos/frameworks/eino/ordersdk"
+)
+
+func config(baseURL string) ordersdk.Config {
+	return ordersdk.Config{
+		APIKey: "offline-fixture", BaseURL: baseURL + "/v1", Model: "offline-fixture",
+		SharedDir: "../../../shared", Timeout: time.Second,
+	}
+}
+
+func TestNewRequiresExplicitSharedDir(t *testing.T) {
+	cfg := config("http://127.0.0.1")
+	cfg.SharedDir = ""
+	if _, err := ordersdk.New(cfg); err == nil || !strings.Contains(err.Error(), "SharedDir") {
+		t.Fatalf("expected SharedDir validation, got %v", err)
+	}
+}
+
+func TestRunRejectsModelFailureAndEmptyAnswer(t *testing.T) {
+	// 用本机 HTTP 服务覆盖两层失败。服务端拒绝请求时应保留原因，
+	// 即使 HTTP 成功，只有空白内容的回答也不能算作成功。
+	for _, tc := range []struct {
+		name, body, wantError string
+		status                int
+	}{
+		{"model error", `{"error":{"message":"offline rejection","type":"invalid_request_error","code":"invalid_api_key"}}`, "offline rejection", http.StatusUnauthorized},
+		{"empty answer", `{"id":"offline","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"  "},"finish_reason":"stop"}]}`, "没有返回最终回答", http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			client, err := ordersdk.New(config(server.URL))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = client.Run(context.Background(), ordersdk.Request{})
+			if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("expected %q, got %v", tc.wantError, err)
+			}
+		})
+	}
+}
+
+func TestRunPreservesCancellationAndDeadline(t *testing.T) {
+	// 故意让响应慢于 SDK 的 20 毫秒时限，以便区分执行中超时与调用前主动取消。
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(200 * time.Millisecond):
+		}
+	}))
+	defer server.Close()
+	cfg := config(server.URL)
+	cfg.Timeout = 20 * time.Millisecond
+	client, err := ordersdk.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := client.Run(ctx, ordersdk.Request{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+	if _, err := client.Run(context.Background(), ordersdk.Request{}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+	}
+}

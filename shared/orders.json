@@ -1,0 +1,18 @@
+{
+  "DEMO-1001": {
+    "orderId": "DEMO-1001",
+    "product": "机械键盘",
+    "quantity": 1,
+    "totalAmountCents": 29900,
+    "currency": "CNY",
+    "status": "待发货"
+  },
+  "DEMO-1002": {
+    "orderId": "DEMO-1002",
+    "product": "无线鼠标",
+    "quantity": 1,
+    "totalAmountCents": 12900,
+    "currency": "CNY",
+    "status": "已发货"
+  }
+}
