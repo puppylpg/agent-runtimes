@@ -89,7 +89,23 @@ async def query_orders():
 
 ### 用 OpenIDEA 调试 Python 入口
 
-在 `Run → Edit Configurations…` 新建 Python 配置。以打开整个仓库、调试 AgentScope 为例。
+**每个 Python 子项目都有自己的 uv 环境，同一子项目的多个入口共用它。** 例如，AgentScope 的三个入口都用 `frameworks/agentscope/.venv/bin/python`。Google ADK 和 OpenAI Agents SDK 依赖的 `openai` 版本不同，分别保留各自的虚拟环境，调试时就能用到对应版本。
+
+首次克隆后，在仓库根目录用 Bash 或 zsh 执行以下命令。已经同步过六个子项目的依赖时，直接执行最后一行即可。
+
+```bash
+for project in frameworks/*/pyproject.toml sdks/*/pyproject.toml
+do
+    uv sync --locked --project "$(dirname "$project")" || break
+done
+python3 scripts/setup_openidea.py
+```
+
+[配置脚本](./scripts/setup_openidea.py) 把六个子项目附加到同一个 OpenIDEA 工作区，按本机路径生成各自的解释器和 12 个 Run/Debug 配置。它只在仓库内创建缺少的 `.openidea/` 文件，保留已有文件。个人配置、虚拟环境和密钥都不进 Git。若还要单独调试根目录的 `shared/` 模块，可在根目录执行 `uv venv --python 3.12`，再运行 `uv pip install --python .venv/bin/python -e '.[mcp]'`。已有根环境时跳过创建步骤。
+
+在 OpenIDEA 打开仓库根目录，已打开的项目可重新打开以加载工作区。运行菜单中选择 `agentscope / framework`、`agentscope / preset` 或 `agentscope / demo`，其他框架同理。三个预置 Harness SDK 选择各自的 `main`。**默认运行会请求真实模型**，离线调试请先在 `Run → Edit Configurations…` 的 Arguments 中填入 `--check`。
+
+只想手动配置一个入口时，可以直接在 `Run → Edit Configurations…` 新建 Python 配置。以打开整个仓库、调试 AgentScope 为例。
 
 | 配置项 | 填写内容 |
 | --- | --- |
@@ -99,7 +115,7 @@ async def query_orders():
 | Module | `framework.main`、`preset.main` 或 `demo.main`，填其中一个 |
 | Arguments | `--check` |
 
-三个入口共用同一个解释器。用模块名启动可让 Python 从子项目根目录找到相邻的包。切换到 OpenAI Agents SDK 或 Google ADK 时，相应调整工作目录和虚拟环境。旧的 `main.py` 脚本入口仍会转到内置循环。
+用模块名启动可让 Python 从子项目根目录找到相邻的包。切换到 OpenAI Agents SDK 或 Google ADK 时，相应调整工作目录和虚拟环境。旧的 `main.py` 脚本入口仍会转到内置循环。
 
 ## 一次配置，运行全部示例
 
@@ -142,7 +158,9 @@ agent-runtimes/
 │   └── deepseek-harness-sdk/     # dsh
 ├── pyproject.toml                # Python 本地依赖 agent-demo-shared
 ├── shared/                       # 订单、场景、查询函数、MCP 服务和模型配置
-└── scripts/check.py              # 统一离线检查
+└── scripts/
+    ├── check.py                  # 统一离线检查
+    └── setup_openidea.py         # 生成本机 Python 工作区和调试配置
 ```
 
 ### 各示例为什么选用这些协议
