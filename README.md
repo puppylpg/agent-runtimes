@@ -17,9 +17,9 @@ Framework 关注怎样用组件搭建 Agent，SDK 关注怎样让应用调用它
 
 **为什么 OpenAI Agents SDK 名字里有 SDK，却放在 `frameworks/`？** 创建 `Agent` 再调用 `Runner.run()`，就是把框架当 SDK 用。它还允许应用直接使用模型和工具组件，自己决定两笔查询怎样执行。这个项目展示了三种用法。
 
-1. **直接调用内置循环**。在 [`preset/`](./frameworks/openai-agents-sdk/preset/agent.py) 里，把模型、指令和工具交给 `Agent`，调用 `Runner.run()` 等待答案。Runner 负责多轮调度。
-2. **用组件搭自己的循环**。在 [`framework/`](./frameworks/openai-agents-sdk/framework/loop.py) 里，应用调用 `model.get_response()`，逐个执行工具，按 `call_id` 回填结果，再决定是否继续请求模型。想把两次查询改成并发执行，就可以从这里改。
-3. **把自己的循环封装成业务 SDK**。[订单客户端](./frameworks/openai-agents-sdk/order_sdk/client.py) 管理连接和执行限制，[业务 demo](./frameworks/openai-agents-sdk/demo/main.py) 只调用 `client.ask(...)`，拿到答案和查询记录。这个 SDK 的使用者无需了解模型消息格式。
+1. **当 SDK 用**。在 [`sdk/`](./frameworks/openai-agents-sdk/sdk/agent.py) 里，把模型、指令和工具交给 `Agent`，调用 `Runner.run()` 等待答案。Runner 负责多轮调度。
+2. **当框架用**。在 [`framework/`](./frameworks/openai-agents-sdk/framework/loop.py) 里，应用调用 `model.get_response()`，逐个执行工具，按 `call_id` 回填结果，再决定是否继续请求模型。想把两次查询改成并发执行，就可以从这里改。
+3. **自己封装 SDK**。在 [`custom_sdk/`](./frameworks/openai-agents-sdk/custom_sdk/client.py) 里，订单客户端复用 `framework/` 的手写循环，管理连接和执行限制。[`demo/`](./frameworks/openai-agents-sdk/demo/main.py) 里的业务代码只调用 `client.ask(...)`，拿到答案和查询记录。这个 SDK 的使用者无需了解模型消息格式。
 
 ### SDK 可以怎样定制现成的 Harness
 
@@ -45,7 +45,7 @@ uv sync --locked
 uv run --locked python -m framework.main --check
 
 # 让 AgentScope 的 Agent.reply() 接管循环
-uv run --locked python -m preset.main --check
+uv run --locked python -m sdk.main --check
 
 # 业务方只调用自有订单 SDK
 uv run --locked python -m demo.main --check
@@ -53,30 +53,30 @@ uv run --locked python -m demo.main --check
 
 ## 框架示例的四个目录和三个入口
 
-从仓库根目录展开 `frameworks/agentscope/`，就能在同一处看到 AgentScope 的几种用法。在 `framework/` 里，我们用 AgentScope 的组件自己搭建循环。在 `preset/` 里，我们把 AgentScope 当 SDK 用，直接调用 `Agent.reply()`。另外两个目录 `order_sdk/` 和 `demo/` 展示如何封装和使用自己的订单 SDK。其他三个框架沿用这个结构，Go 的包名写作 `ordersdk`。
+四个框架的目录结构相同。展开 [`frameworks/agentscope/`](./frameworks/agentscope/)，可以先比较 `framework/` 和 `sdk/`，再沿着 `demo/ → custom_sdk/ → framework/` 看业务方如何调用我们自己封装的 SDK。
 
 | 目录 | 谁负责什么 | 用 AgentScope 看代码 |
 | --- | --- | --- |
-| `framework/` | **用框架组件手写循环**。应用负责组织消息、调用模型、执行工具和判断何时结束 | [模型与工具](./frameworks/agentscope/framework/components.py) · [手写循环](./frameworks/agentscope/framework/loop.py) |
-| `preset/` | **直接用框架内置循环**。应用创建 Agent，框架负责多轮调度 | [Agent.reply()](./frameworks/agentscope/preset/agent.py) |
-| `order_sdk/` | **封装订单 SDK**。复用手写循环，管理连接和执行限制，返回回答和查询记录 | [请求与结果](./frameworks/agentscope/order_sdk/models.py) · [客户端](./frameworks/agentscope/order_sdk/client.py) |
-| `demo/` | **业务方调用 SDK**。提交问题，读取回答和工具记录 | [业务 demo](./frameworks/agentscope/demo/main.py) |
+| `framework/` | **把 AgentScope 当框架用**。应用负责组织消息、调用模型、执行工具和判断何时结束 | [模型与工具](./frameworks/agentscope/framework/components.py) · [手写循环](./frameworks/agentscope/framework/loop.py) |
+| `sdk/` | **把 AgentScope 当 SDK 用**。应用调用 `Agent.reply()`，框架负责多轮调度 | [Agent.reply()](./frameworks/agentscope/sdk/agent.py) |
+| `custom_sdk/` | **自己封装订单 SDK**。复用 `framework/` 的手写循环，管理连接和执行限制，返回回答和查询记录 | [请求与结果](./frameworks/agentscope/custom_sdk/models.py) · [客户端](./frameworks/agentscope/custom_sdk/client.py) |
+| `demo/` | **业务方调用 `custom_sdk`**。提交问题，读取回答和工具记录 | [业务 demo](./frameworks/agentscope/demo/main.py) |
 
 ```mermaid
 flowchart LR
     A["framework 直接运行"] --> L["手写 Agent Loop"]
-    D["demo 业务调用"] --> S["自有订单 SDK"] --> L
-    P["preset 直接运行"] --> R["框架内置 Agent Loop"]
+    D["demo 业务调用"] --> S["custom_sdk 自己封装的订单 SDK"] --> L
+    P["sdk 直接调用 Agent.reply()"] --> R["框架内置 Agent Loop"]
     L --> M["模型适配器和 get_order 工具"]
     R --> M
 ```
 
-以查两笔订单为例，第一次读代码可以在 [`run_loop()`](./frameworks/agentscope/framework/loop.py) 的 `reply = await model(...)` 打断点。第一次停下时，`history` 里只有系统指令和用户问题。第二次停下时，看看模型发出的两个工具调用和两份查询结果怎样通过 ID 配对。再换到 [`preset/`](./frameworks/agentscope/preset/agent.py)，观察这些工作怎样收在一次 `agent.reply()` 调用里。
+以查两笔订单为例，第一次读代码可以在 [`run_loop()`](./frameworks/agentscope/framework/loop.py) 的 `reply = await model(...)` 打断点。第一次停下时，`history` 里只有系统指令和用户问题。第二次停下时，看看模型发出的两个工具调用和两份查询结果怎样通过 ID 配对。再换到 [`sdk/`](./frameworks/agentscope/sdk/agent.py)，观察这些工作怎样收在一次 `agent.reply()` 调用里。
 
-最后看 [`demo/`](./frameworks/agentscope/demo/main.py)。三个 Python 框架示例各自实现了下面这组业务接口。用相同的代码就能向不同实现提问。
+最后看 [`demo/`](./frameworks/agentscope/demo/main.py)。`custom_sdk/` 是库，调试它时从 `demo/` 启动。三个 Python 框架示例各自实现了下面这组业务接口。用相同的代码就能向不同实现提问。
 
 ```python
-from order_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest
+from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest
 
 async def query_orders():
     config = OrderAgentConfig.from_env()
@@ -103,9 +103,9 @@ python3 scripts/setup_openidea.py
 
 在 OpenIDEA 里只打开 `agent-runtimes/` 这一个根目录。[配置脚本](./scripts/setup_openidea.py) 在根目录的 `.openidea/run.toml` 里生成 12 个 Run/Debug 配置。每个配置分别指定工作目录和解释器。[根目录的 pyproject.toml](./pyproject.toml) 为各示例指定独立的依赖搜索路径，方便在同一个项目里阅读和调试代码。
 
-- **项目树**。展开 `agent-runtimes → frameworks → agentscope`，就能看到 `framework/`、`preset/`、`order_sdk/` 和 `demo/`。
-- **运行菜单**。选择 `agentscope / framework`、`agentscope / preset` 或 `agentscope / demo`。其他框架同理。三个预置 Harness SDK 选择各自的 `main`。默认运行会请求真实模型，离线调试请先在 `Run → Edit Configurations…` 的 Arguments 中填入 `--check`。
-- **从旧版升级**。如果项目树把 AgentScope 等目录和仓库并列显示，重新执行 `python3 scripts/setup_openidea.py`，再重新打开仓库。脚本会迁移与旧版输出完全一致的工作区和解释器设置，保留手动修改过的文件和个人的 `run.local.toml`。
+- **项目树**。展开 `agent-runtimes → frameworks → agentscope`，就能看到 `framework/`、`sdk/`、`custom_sdk/` 和 `demo/`。
+- **运行菜单**。选择 `agentscope / framework`、`agentscope / sdk` 或 `agentscope / demo`。其他框架同理。三个预置 Harness SDK 选择各自的 `main`。默认运行会请求真实模型，离线调试请先在 `Run → Edit Configurations…` 的 Arguments 中填入 `--check`。
+- **从旧版升级**。重新执行 `python3 scripts/setup_openidea.py`，再重新打开仓库。脚本会更新与旧版输出完全一致的工作区、解释器和运行配置，保留手动修改过的文件和个人的 `run.local.toml`。如果自己配过内置循环的入口，请将模块名改为 `sdk.main`。
 
 要单独调试根目录的 `shared/` 模块，可在根目录执行 `uv venv --python 3.12`，再运行 `uv pip install --python .venv/bin/python -e '.[mcp]'`。已有根环境时跳过创建步骤。
 
@@ -116,7 +116,7 @@ python3 scripts/setup_openidea.py
 | Working directory | `frameworks/agentscope` |
 | Interpreter | 选子项目的 `.venv/bin/python`，也可选 `Custom command` 后在 Command 填 `.venv/bin/python` |
 | Execute | `Module` |
-| Module | `framework.main`、`preset.main` 或 `demo.main`，填其中一个 |
+| Module | `framework.main`、`sdk.main` 或 `demo.main`，填其中一个 |
 | Arguments | `--check` |
 
 用模块名启动可让 Python 从子项目根目录找到相邻的包。切换到 OpenAI Agents SDK 或 Google ADK 时，相应调整工作目录和虚拟环境。旧的 `main.py` 脚本入口仍会转到内置循环。
@@ -150,12 +150,12 @@ agent-runtimes/
 ├── frameworks/
 │   ├── agentscope/               # Python，下面展开四个目录
 │   │   ├── framework/            # 当作框架使用，自己组装 Agent Loop
-│   │   ├── preset/               # 当作 SDK 使用，直接调用 Agent.reply()
-│   │   ├── order_sdk/            # 把手写循环封装成订单 SDK
-│   │   └── demo/                 # 业务方调用订单 SDK
+│   │   ├── sdk/                  # 当作 SDK 使用，直接调用 Agent.reply()
+│   │   ├── custom_sdk/           # 自己把手写循环封装成订单 SDK
+│   │   └── demo/                 # 业务方调用 custom_sdk
 │   ├── openai-agents-sdk/        # Python，同样的目录结构
 │   ├── google-adk/               # Python，同上
-│   └── eino/                     # Go，SDK 包名为 ordersdk
+│   └── eino/                     # Go，custom_sdk/ 的包名为 customsdk
 ├── sdks/
 │   ├── claude-sdk/               # Claude Code
 │   ├── codex-sdk/                # Codex app-server
@@ -346,10 +346,10 @@ agent-runtimes/
 | 所在子项目 | 运行方式 | 离线检查 |
 | --- | --- | --- |
 | AgentScope、OpenAI Agents SDK、Google ADK | 手写循环 | `uv run --locked python -m framework.main --check` |
-| 同上 | 框架内置循环 | `uv run --locked python -m preset.main --check` |
+| 同上 | 框架内置循环 | `uv run --locked python -m sdk.main --check` |
 | 同上 | 业务 demo → 订单 SDK | `uv run --locked python -m demo.main --check` |
 | Eino | 手写循环 | `go run ./framework --check` |
-| Eino | 框架内置循环 | `go run ./preset --check` |
+| Eino | 框架内置循环 | `go run ./sdk --check` |
 | Eino | 业务 demo → 订单 SDK | `go run ./demo --check` |
 | Claude、Codex、DeepSeek Harness | 调用预置运行时 | `uv run --locked python main.py --check` |
 

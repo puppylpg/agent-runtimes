@@ -50,6 +50,14 @@ params = {{ command = {python}, interpreter = {python}, mode = "{mode}", {mode} 
 """
 
 
+def run_configs(projects: list[Path], *, sdk_entry: str = "sdk") -> str:
+    configs = []
+    for project in projects:
+        entries = ("framework", sdk_entry, "demo") if project.parent.name == "frameworks" else ("main",)
+        configs.extend(run_config(project, entry) for entry in entries)
+    return "\n".join(configs)
+
+
 def workspace(members: list[str]) -> str:
     data = {"version": 1, "name": ROOT.name, "projects": members}
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
@@ -79,12 +87,8 @@ def main() -> None:
         previous=settings + "\n[projectStructure.memberDependencies]\n" + old_dependencies,
     )
 
-    configs = []
-    for project in projects:
-        entries = ("framework", "preset", "demo") if project.parent.name == "frameworks" else ("main",)
-        configs.extend(run_config(project, entry) for entry in entries)
     # OpenIDEA 合并加载 run.toml 和个人的 run.local.toml。原有个人入口保持不变。
-    configure("run.toml", "\n".join(configs))
+    configure("run.toml", run_configs(projects), previous=run_configs(projects, sdk_entry="preset"))
 
 
 if __name__ == "__main__":

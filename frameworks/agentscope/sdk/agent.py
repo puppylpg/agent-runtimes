@@ -52,7 +52,7 @@ def completed_answer(result: Msg) -> str:
     return answer
 
 
-async def run_preset(model: DeepSeekChatModel, question: str) -> str:
+async def run_with_sdk(model: DeepSeekChatModel, question: str) -> str:
     agent = build_agent(model)
     # 一次 reply() 包含模型选择工具、框架执行函数、模型根据结果回答的整个过程。
     async with asyncio.timeout(180) as timeout:

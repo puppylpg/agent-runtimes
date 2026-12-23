@@ -1,20 +1,22 @@
 # Eino 订单助手
 
-同一个订单助手可以用两种方式驱动。你可以调 Eino 的 `Generate`，自己决定何时执行工具、何时再问模型，也可以把这些步骤交给 ADK 的 `ChatModelAgent`。这个示例还把第一种实现封装成了 Go 包 `ordersdk`，业务 demo 只需提交问题、读取答案。
+同一个订单助手展示 Eino 的两种用法。在 `framework/` 里把 Eino 当框架用，直接调用 `Generate`，自己决定何时执行工具、何时再问模型。在 `sdk/` 里把 Eino 当 SDK 用，将循环交给 ADK 的 `ChatModelAgent`。
+
+还可以把第一种实现封装成自己的订单 SDK。`custom_sdk/` 提供 Go 包 `customsdk`，供 `demo/` 里的业务程序提交问题、读取答案。
 
 ## 四个目录，三个可运行入口
 
 | 目录 | 从哪里开始读 | 负责什么 |
 | --- | --- | --- |
 | [framework/](./framework/) | [loop.Run](./framework/loop/loop.go) | 用 Eino 模型、工具和消息手写 Agent Loop。保留工具调用及结果，判断是否需要继续。 |
-| [preset/](./preset/) | [agent.Run](./preset/agent/agent.go) | 组装 `ChatModelAgent` 和 `Runner`，读取 ADK 返回的事件。 |
-| [ordersdk/](./ordersdk/) | [ordersdk.Client.Run](./ordersdk/client.go) | 将手写循环包装成订单查询 SDK，管理数据、执行时限和返回结果。这个目录是可导入的 Go 包。 |
-| [demo/](./demo/) | [ask](./demo/app/app.go) | 通过 `ordersdk.New` 和 `client.Run` 发起业务请求，展示订单查询记录和答案。 |
+| [sdk/](./sdk/) | [agent.Run](./sdk/agent/agent.go) | 组装 `ChatModelAgent` 和 `Runner`，读取 ADK 返回的事件。 |
+| [custom_sdk/](./custom_sdk/) | [customsdk.Client.Run](./custom_sdk/client.go) | 将手写循环包装成订单查询 SDK，管理数据、执行时限和返回结果。这个目录是可导入的 Go 包。 |
+| [demo/](./demo/) | [ask](./demo/app/app.go) | 通过 `customsdk.New` 和 `client.Run` 发起业务请求，展示订单查询记录和答案。 |
 
 ```text
 go run ./framework → loop.Run（手写）
-go run ./preset    → ADK Runner → ChatModelAgent（内置）
-go run ./demo      → ordersdk.Client.Run → loop.Run（手写）
+go run ./sdk       → ADK Runner → ChatModelAgent（内置）
+go run ./demo      → customsdk.Client.Run → loop.Run（手写）
 ```
 
 三个入口共享[模型适配器](./internal/deepseek/model.go)、[订单工具](./internal/orderdemo/tool.go)、[订单数据](../../shared/orders.json)和[提示词](../../shared/scenario.json)。默认问题要求查询 DEMO-1001 和 DEMO-1002，说明商品、状态、各笔金额和合计 **428 元**。
@@ -28,7 +30,7 @@ cd frameworks/eino
 go mod download
 
 go run ./framework --check
-go run ./preset --check
+go run ./sdk --check
 go run ./demo --check
 ```
 
@@ -36,18 +38,20 @@ go run ./demo --check
 
 建议带着同一个问题打断点，观察**第一轮工具调用结束后，谁决定再请求一次模型**。
 
-1. 在 [loop.Run](./framework/loop/loop.go#L29) 里看 `bound.Generate(ctx, history)`。第一次请求包含系统指令和用户问题。进入下一轮前，程序向 `history` 追加一条带四个调用的 assistant 消息和四条 tool 消息。每个结果都带有原调用的 ID。
-2. 在 [agent.Run](./preset/agent/agent.go#L36) 里看 `runner.Query` 和 `events.Next()`。这里的 `for` 只读取事件。ADK 会调度工具，打印参数时无需再执行一次订单查询。
-3. 在 [demo 的 ask](./demo/app/app.go) 里进入 [client.Run](./ordersdk/client.go)，再进入第一步的 `loop.Run`。SDK 将每次工具调用的 ID、名称、参数和结果收集到 `Response.ToolCalls`，业务代码读取 `Response.Answer` 即可获得最终回答。
+1. 在 [loop.Run](./framework/loop/loop.go#L33) 里看 `bound.Generate(ctx, history)`。第一次请求包含系统指令和用户问题。进入下一轮前，程序向 `history` 追加一条带四个调用的 assistant 消息和四条 tool 消息。每个结果都带有原调用的 ID。
+2. 在 [agent.Run](./sdk/agent/agent.go#L37) 里看 `runner.Query` 和 `events.Next()`。这里的 `for` 只读取事件。ADK 会调度工具，打印参数时无需再执行一次订单查询。
+3. 在 [demo 的 ask](./demo/app/app.go) 里进入 [client.Run](./custom_sdk/client.go)，再进入第一步的 `loop.Run`。SDK 将每次工具调用的 ID、名称、参数和结果收集到 `Response.ToolCalls`，业务代码读取 `Response.Answer` 即可获得最终回答。
 
-三个命令都支持 `--help`。默认从当前工作目录的 `../../shared` 读取数据。在其他目录运行编译好的程序时可指定 `--shared-dir /你的仓库路径/shared`。原有命令 `go run .` 和 `go run ./examples/sdk` 仍然可用，分别对应 `./preset` 和 `./demo`。
+三个命令都支持 `--help`。默认从当前工作目录的 `../../shared` 读取数据。在其他目录运行编译好的程序时可指定 `--shared-dir /你的仓库路径/shared`。
 
-## 在业务代码里使用 ordersdk
+旧入口仍然可用。`go run .` 等价于 `go run ./sdk`，直接使用 Eino ADK。`go run ./examples/sdk` 是调用自封装订单 SDK 的旧入口，等价于 `go run ./demo`。
 
-`ordersdk` 是这个仓库提供的本地 Go 包，未发布到包仓库。模块内的导入路径为 `github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk`。以下片段假设调用方已有上下文和模型配置。
+## 在业务代码里使用自封装的订单 SDK
+
+`customsdk` 是这个仓库提供的本地 Go 包，未发布到包仓库。模块内的导入路径为 `github.com/puppylpg/agent-runtimes/frameworks/eino/custom_sdk`。以下片段假设调用方已有上下文和模型配置。
 
 ```go
-client, err := ordersdk.New(ordersdk.Config{
+client, err := customsdk.New(customsdk.Config{
     APIKey:    apiKey,
     BaseURL:   baseURL,
     Model:     model,
@@ -56,7 +60,7 @@ client, err := ordersdk.New(ordersdk.Config{
 if err != nil {
     return err
 }
-response, err := client.Run(ctx, ordersdk.Request{
+response, err := client.Run(ctx, customsdk.Request{
     Prompt: "查询 DEMO-1001 和 DEMO-1002，并计算合计金额",
 })
 if err != nil {
@@ -78,7 +82,7 @@ for _, call := range response.ToolCalls {
 
 ```bash
 go run ./framework
-go run ./preset
+go run ./sdk
 go run ./demo
 go run ./demo "查询 DEMO-1001 的商品、金额和状态"
 ```
@@ -93,7 +97,7 @@ go build ./...
 go test ./...
 ```
 
-[循环测试](./framework/loop/loop_test.go)将模型调用上限分别设为 1 和 2，验证单轮四次工具调用、第二轮结果回填和上限错误。[SDK 测试](./ordersdk/client_test.go)还覆盖配置、模型报错、空回答、取消和超时。SDK 和 [ADK 入口](./preset/agent/agent_test.go) 均会拒绝截断的金额。依赖版本见 [go.mod](./go.mod)。
+[循环测试](./framework/loop/loop_test.go)将模型调用上限分别设为 1 和 2，验证单轮四次工具调用、第二轮结果回填和上限错误。[自封装订单 SDK 测试](./custom_sdk/client_test.go)还覆盖配置、模型报错、空回答、取消和超时。自封装的 SDK 和 [ADK 入口](./sdk/agent/agent_test.go) 均会拒绝截断的金额。依赖版本见 [go.mod](./go.mod)。
 
 ## 官方资料
 

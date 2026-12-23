@@ -1,4 +1,4 @@
-// 业务方只使用 ordersdk 的 Config、Client、Request、Response，不引用 Eino API。
+// 业务方只使用 customsdk 的 Config、Client、Request、Response，不引用 Eino API。
 package app
 
 import (
@@ -9,8 +9,8 @@ import (
 	"os/signal"
 	"strings"
 
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/custom_sdk"
 	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/deepseek"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk"
 )
 
 func Main() {
@@ -39,7 +39,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	response, err := ask(ctx, ordersdk.Config{
+	response, err := ask(ctx, customsdk.Config{
 		APIKey: config.APIKey, BaseURL: config.BaseURL, Model: config.Model, SharedDir: *sharedDir,
 	}, strings.Join(flag.Args(), " "))
 	if err != nil {
@@ -54,11 +54,11 @@ func run() error {
 }
 
 // ask 是业务方调用 SDK 的全部代码。--check 与真实运行都从这里发起请求。
-func ask(ctx context.Context, config ordersdk.Config, prompt string) (ordersdk.Response, error) {
+func ask(ctx context.Context, config customsdk.Config, prompt string) (customsdk.Response, error) {
 	// New 加载订单快照。服务里可复用 client，每次 Run 的消息历史相互独立。
-	client, err := ordersdk.New(config)
+	client, err := customsdk.New(config)
 	if err != nil {
-		return ordersdk.Response{}, err
+		return customsdk.Response{}, err
 	}
-	return client.Run(ctx, ordersdk.Request{Prompt: prompt})
+	return client.Run(ctx, customsdk.Request{Prompt: prompt})
 }

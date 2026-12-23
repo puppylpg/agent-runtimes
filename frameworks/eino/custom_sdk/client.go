@@ -1,6 +1,6 @@
-// Package ordersdk 示范如何使用 Eino 的模型与工具封装订单查询 SDK。
+// Package customsdk 示范如何用 Eino 组件手写循环，再封装为订单查询 SDK。
 // 对外只暴露业务配置、问题和结果。调用方可以参考 demo/app/app.go。
-package ordersdk
+package customsdk
 
 import (
 	"context"
@@ -59,15 +59,15 @@ func New(config Config) (*Client, error) {
 		{"Model", config.Model}, {"SharedDir", config.SharedDir},
 	} {
 		if strings.TrimSpace(field.value) == "" {
-			return nil, fmt.Errorf("ordersdk: Config.%s 不能为空", field.name)
+			return nil, fmt.Errorf("customsdk: Config.%s 不能为空", field.name)
 		}
 	}
 	endpoint, err := url.Parse(config.BaseURL)
 	if err != nil || endpoint.Host == "" || (endpoint.Scheme != "http" && endpoint.Scheme != "https") {
-		return nil, fmt.Errorf("ordersdk: BaseURL 必须是 HTTP(S) API 根地址")
+		return nil, fmt.Errorf("customsdk: BaseURL 必须是 HTTP(S) API 根地址")
 	}
 	if config.MaxTurns < 0 || config.Timeout < 0 {
-		return nil, fmt.Errorf("ordersdk: MaxTurns 和 Timeout 不能为负数")
+		return nil, fmt.Errorf("customsdk: MaxTurns 和 Timeout 不能为负数")
 	}
 	if config.MaxTurns == 0 {
 		config.MaxTurns = 6
@@ -100,13 +100,13 @@ func (c *Client) Run(ctx context.Context, request Request) (Response, error) {
 	// 与 framework 命令共用工具和手写循环。业务方只传问题，无需处理 Eino 消息。
 	orderTool, err := orderdemo.NewTool(c.orders)
 	if err != nil {
-		return response, fmt.Errorf("ordersdk: 创建工具: %w", err)
+		return response, fmt.Errorf("customsdk: 创建工具: %w", err)
 	}
 	chat, closeIdle, err := deepseek.NewModel(ctx, deepseek.Config{
 		APIKey: c.config.APIKey, BaseURL: c.config.BaseURL, Model: c.config.Model,
 	})
 	if err != nil {
-		return response, fmt.Errorf("ordersdk: 创建模型: %w", err)
+		return response, fmt.Errorf("customsdk: 创建模型: %w", err)
 	}
 	defer closeIdle()
 
@@ -121,7 +121,7 @@ func (c *Client) Run(ctx context.Context, request Request) (Response, error) {
 		return response, ctx.Err()
 	}
 	if err != nil {
-		return response, fmt.Errorf("ordersdk: %w", err)
+		return response, fmt.Errorf("customsdk: %w", err)
 	}
 	response.Answer = answer
 	return response, nil

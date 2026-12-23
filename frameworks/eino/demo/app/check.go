@@ -7,9 +7,9 @@ import (
 	"io"
 	"strings"
 
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/custom_sdk"
 	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/check"
 	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk"
 )
 
 // checkSDK 只替换模型端点，使用相同的 SDK 公开接口运行手写循环。
@@ -21,7 +21,7 @@ func checkSDK(ctx context.Context, sharedDir string, out io.Writer) error {
 	server := check.NewServer(orders)
 	defer server.Close()
 
-	response, err := ask(ctx, ordersdk.Config{
+	response, err := ask(ctx, customsdk.Config{
 		APIKey: "offline-fixture", BaseURL: server.URL + "/v1", Model: "offline-fixture", SharedDir: sharedDir,
 	}, "")
 	if err != nil {

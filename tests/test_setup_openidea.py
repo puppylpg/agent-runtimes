@@ -34,6 +34,12 @@ class OpenIDEASetupTests(unittest.TestCase):
         self.assertEqual(workspace["projects"], ["."])
         runs = (self.ide / "run.toml").read_text().split("[[configurations]]")[1:]
         self.assertEqual(len(runs), 4)
+        for mode in ("framework", "sdk", "demo"):
+            entries = [run for run in runs if f'name = "agentscope / {mode}"' in run]
+            self.assertEqual(len(entries), 1)
+            entry = entries[0]
+            self.assertIn(f'args = ["-m", "{mode}.main"]', entry)
+            self.assertIn(f'module = "{mode}.main"', entry)
         for folder, count in zip(self.projects, [3, 1]):
             selected = [entry for entry in runs if f'cwd = "{folder}"' in entry]
             self.assertEqual(len(selected), count)
@@ -41,6 +47,19 @@ class OpenIDEASetupTests(unittest.TestCase):
             for entry in selected:
                 self.assertIn(f"command = {python}", entry)
             self.assertFalse((self.root / folder / ".openidea").exists())
+
+    def test_upgrade_generated_preset_entry(self):
+        self.configure()
+        runs = self.ide / "run.toml"
+        current = runs.read_text()
+        previous = (
+            current.replace("user:agentscope-sdk", "user:agentscope-preset")
+            .replace("agentscope / sdk", "agentscope / preset")
+            .replace("sdk.main", "preset.main")
+        )
+        _ = runs.write_text(previous)
+        self.configure()
+        self.assertEqual(runs.read_text(), current)
 
     def test_upgrade_keeps_personal_files(self):
         self.ide.mkdir()

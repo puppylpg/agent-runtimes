@@ -3,7 +3,7 @@
 import asyncio
 
 from cli import launch, parse_args, print_tool_event
-from order_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest, OrderResult
+from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest, OrderResult
 
 
 async def answer_order_question(question: str, config: OrderAgentConfig) -> OrderResult:
@@ -14,10 +14,10 @@ async def answer_order_question(question: str, config: OrderAgentConfig) -> Orde
 
 
 def main() -> None:
-    args = parse_args("通过自有 order_sdk 调用订单 Agent 的业务示例")
+    args = parse_args("通过自己封装的 custom_sdk 查询订单")
     if args.check:
-        from checks import check_sdk
-        asyncio.run(check_sdk())
+        from checks import check_custom_sdk
+        asyncio.run(check_custom_sdk())
         return
 
     config = OrderAgentConfig.from_env()

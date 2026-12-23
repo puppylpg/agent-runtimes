@@ -8,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 # 六个项目分别锁定依赖。每条命令在子项目目录运行，uv 才会选到相应的环境。
 python = ["uv", "run", "--locked", "--no-sync", "python"]
-modes = ("framework", "preset", "demo")
+modes = ("framework", "sdk", "demo")
 python_projects = [
     "sdks/claude-sdk",
     "sdks/codex-sdk",
@@ -24,7 +24,7 @@ for project in python_projects:
     source_files = []
     for directory, subdirs, filenames in os.walk(project_dir):
         # 原地修改 subdirs 来控制 os.walk 下一层遍历范围。跳过 .venv 中的第三方源码，
-        # 仍递归检查 order_sdk 等子包，防止只检查到 CLI 入口。
+        # 仍递归检查 custom_sdk 等子包，防止只检查到 CLI 入口。
         subdirs[:] = [name for name in subdirs if not name.startswith(".") and name != "__pycache__"]
         source_files.extend(
             str((Path(directory) / name).relative_to(project_dir))

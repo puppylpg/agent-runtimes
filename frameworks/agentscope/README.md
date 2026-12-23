@@ -4,12 +4,12 @@
 
 | 目录 | 从哪里读 | 这一层负责什么 |
 | --- | --- | --- |
-| [`framework/`](./framework/) | [`run_loop()`](./framework/loop.py) | 用模型、消息和工具组件手写循环。你决定每一轮做什么 |
-| [`preset/`](./preset/) | [`run_preset()`](./preset/agent.py) | 将相同的模型和工具交给 `Agent.reply()`，由框架执行内置循环 |
-| [`order_sdk/`](./order_sdk/) | [`OrderAgentClient.ask()`](./order_sdk/client.py) | 封装 `run_loop()`，管理连接、超时、请求隔离、错误和结果 |
+| [`framework/`](./framework/) | [`run_loop()`](./framework/loop.py) | 把 AgentScope 当框架用，自己组装模型、消息和工具，控制每一轮的执行 |
+| [`sdk/`](./sdk/) | [`run_with_sdk()`](./sdk/agent.py) | 把 AgentScope 当 SDK 用，直接调用 `Agent.reply()`，由框架执行内置循环 |
+| [`custom_sdk/`](./custom_sdk/) | [`OrderAgentClient.ask()`](./custom_sdk/client.py) | 把 `run_loop()` 封装成自己的订单 SDK，管理连接、超时、请求隔离、错误和结果 |
 | [`demo/`](./demo/) | [`answer_order_question()`](./demo/main.py) | 业务代码只使用订单 SDK 的公开接口，提交问题并展示结果 |
 
-`order_sdk/` 是本地可复用模块，没有独立的命令行入口，也没有发布到 PyPI。要观察 SDK 怎样工作，从 `demo/` 启动即可。
+`custom_sdk/` 是本地可复用模块，没有独立的命令行入口，也没有发布到 PyPI。要观察 SDK 怎样工作，从 `demo/` 启动即可。
 
 ## 先离线跑一遍
 
@@ -20,16 +20,16 @@ cd frameworks/agentscope
 uv sync --locked
 
 uv run --locked python -m framework.main --check
-uv run --locked python -m preset.main --check
+uv run --locked python -m sdk.main --check
 uv run --locked python -m demo.main --check
 ```
 
-三个入口都支持 `--help`。原来的 `python main.py` 和 `python sdk_demo.py` 分别转到 `preset.main` 和 `demo.main`，已有的 IDE 配置也能继续使用。用模块形式调试时，选这个子项目的 `.venv/bin/python`，工作目录设为 `frameworks/agentscope`，模块名填上面任意一个 `-m` 后面的名称。
+三个入口都支持 `--help`。原来的 `python main.py` 和 `python sdk_demo.py` 分别转到 `sdk.main` 和 `demo.main`。用模块形式调试时，选这个子项目的 `.venv/bin/python`，工作目录设为 `frameworks/agentscope`，模块名填上面任意一个 `-m` 后面的名称。
 
 [`checks.py`](./checks.py) 用内存中的 HTTP 模拟响应替代模型服务。模型适配器、工具注册、订单查询和结果回填都会实际执行。所有订单均为虚构数据，金额以分存储。模拟模型第一轮同时请求两笔订单，第二轮检查工具结果的 ID 和金额，确认 `29900 + 12900 = 42800` 分，再返回“合计 428 元”。
 
 - `framework.main --check` 还检查最大调用轮数和输出截断。
-- `preset.main --check` 还检查未知订单、非法格式、异常结束状态和最终文本提取。
+- `sdk.main --check` 还检查未知订单、非法格式、异常结束状态和最终文本提取。
 - `demo.main --check` 实际经过业务调用、SDK 和手写循环，验证独立请求、工具记录、超时、错误转换和客户端关闭。
 
 这些检查无需真实密钥，也不能验证真实模型的可用性。
@@ -47,7 +47,7 @@ uv run --locked python -m demo.main --check
 
 模型输出可能只生成了金额的前几位就达到长度上限。AgentScope 2.0.12 的 DeepSeek 适配器转换消息后会丢失原始 `finish_reason`。因此两条路径都在 HTTP 响应转换前检查 `length` 与 `content_filter`，遇到这两种结束原因就报错，避免展示不完整金额或执行不完整的工具调用。
 
-在 [`preset/agent.py`](./preset/agent.py) 中，对应流程收在一次 `await agent.reply(...)` 里。调用方组装 `Agent`、`AgentState` 和 `ReActConfig(max_iters=6)`，并检查结束状态。只接受 `completed` 且最后一次工具交互后还有回答文本的消息。框架达到迭代上限后可能额外请求一次无工具总结，因此这里的 6 次迭代不能直接当作请求数上限。
+在 [`sdk/agent.py`](./sdk/agent.py) 中，对应流程收在一次 `await agent.reply(...)` 里。调用方组装 `Agent`、`AgentState` 和 `ReActConfig(max_iters=6)`，并检查结束状态。只接受 `completed` 且最后一次工具交互后还有回答文本的消息。框架达到迭代上限后可能额外请求一次无工具总结，因此这里的 6 次迭代不能直接当作请求数上限。
 
 手写循环直接调用 `Toolkit`，只允许执行只读的 `get_order`。内置循环通过 `DONT_ASK` 拒绝仍需人工确认的操作。两者都不启用工作区或外部 MCP。
 
@@ -56,7 +56,7 @@ uv run --locked python -m demo.main --check
 以下代码可放在异步函数里。调用方只需知道如何提问、如何读取答案。
 
 ```python
-from order_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest
+from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest
 
 config = OrderAgentConfig.from_env()
 async with OrderAgentClient(config) as client:
@@ -65,7 +65,7 @@ async with OrderAgentClient(config) as client:
     print(result.model, result.is_demo, len(result.tool_calls))
 ```
 
-[`order_sdk/models.py`](./order_sdk/models.py) 定义配置、请求、结果和错误类型。[`client.py`](./order_sdk/client.py) 在 `async with` 中复用模型连接，每次 `ask()` 都创建独立的消息历史和工具记录。退出时自动关闭连接，手动调用 `aclose()` 也可重复执行。
+[`custom_sdk/models.py`](./custom_sdk/models.py) 定义配置、请求、结果和错误类型。[`client.py`](./custom_sdk/client.py) 在 `async with` 中复用模型连接，每次 `ask()` 都创建独立的消息历史和工具记录。退出时自动关闭连接，手动调用 `aclose()` 也可重复执行。
 
 - `on_tool_event` 可接收 `started` 和 `completed` 两种通知。SDK 默认不打印日志，[`demo/main.py`](./demo/main.py) 注册回调展示过程。`result.tool_calls` 只收集已完成的查询。
 - `OrderAgentConfig` 可以调整 `max_iters`、`request_timeout`、`run_timeout` 和 `shared_dir`。默认单次 HTTP 请求超时 60 秒，整次问答超时 180 秒。自定义数据目录需要同时提供 `scenario.json` 与 `orders.json`。
@@ -77,7 +77,7 @@ async with OrderAgentClient(config) as client:
 
 ```bash
 uv run --locked python -m framework.main
-uv run --locked python -m preset.main "查询 DEMO-1001 的商品和状态"
+uv run --locked python -m sdk.main "查询 DEMO-1001 的商品和状态"
 uv run --locked python -m demo.main "查询 DEMO-9999"
 ```
 

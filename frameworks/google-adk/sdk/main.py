@@ -44,9 +44,9 @@ async def ask(prompt: str) -> None:
 
 
 async def check() -> None:
-    from checks import check_preset
+    from checks import check_sdk
 
-    await check_preset()
+    await check_sdk()
 
 
 def main() -> None:

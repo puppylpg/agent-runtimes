@@ -4,27 +4,27 @@
 
 假设模型一次要求查询两笔订单。谁调用两次 `get_order`？谁把结果交回模型？业务方需要知道工具调用的 ID 吗？四个项目用相同的任务展示三种写法，点表格里的文件就能对照源码。
 
-| 项目 | 自己写循环 | 用框架内置循环 | 封装订单 SDK | 业务方如何调用 |
+| 项目 | `framework/` 自己写循环 | `sdk/` 直接用内置循环 | `custom_sdk/` 自己封装 SDK | `demo/` 业务调用 |
 | --- | --- | --- | --- | --- |
-| [AgentScope](./agentscope/README.md) | [消息和 Toolkit](./agentscope/framework/loop.py) | [Agent.reply](./agentscope/preset/agent.py) | [OrderAgentClient](./agentscope/order_sdk/client.py) | [demo](./agentscope/demo/main.py) |
-| [OpenAI Agents SDK](./openai-agents-sdk/README.md) | [Model 和 FunctionTool](./openai-agents-sdk/framework/loop.py) | [Runner.run](./openai-agents-sdk/preset/agent.py) | [OrderAgentClient](./openai-agents-sdk/order_sdk/client.py) | [demo](./openai-agents-sdk/demo/main.py) |
-| [Google ADK](./google-adk/README.md) | [LlmRequest 和 FunctionTool](./google-adk/framework/loop.py) | [Runner.run_async](./google-adk/preset/agent.py) | [OrderAgentClient](./google-adk/order_sdk/client.py) | [demo](./google-adk/demo/main.py) |
-| [Eino](./eino/README.md) | [Generate 和 InvokableRun](./eino/framework/loop/loop.go) | [ChatModelAgent 和 Runner](./eino/preset/agent/agent.go) | [ordersdk.Client](./eino/ordersdk/client.go) | [demo](./eino/demo/app/app.go) |
+| [AgentScope](./agentscope/README.md) | [消息和 Toolkit](./agentscope/framework/loop.py) | [Agent.reply](./agentscope/sdk/agent.py) | [OrderAgentClient](./agentscope/custom_sdk/client.py) | [demo](./agentscope/demo/main.py) |
+| [OpenAI Agents SDK](./openai-agents-sdk/README.md) | [Model 和 FunctionTool](./openai-agents-sdk/framework/loop.py) | [Runner.run](./openai-agents-sdk/sdk/agent.py) | [OrderAgentClient](./openai-agents-sdk/custom_sdk/client.py) | [demo](./openai-agents-sdk/demo/main.py) |
+| [Google ADK](./google-adk/README.md) | [LlmRequest 和 FunctionTool](./google-adk/framework/loop.py) | [Runner.run_async](./google-adk/sdk/agent.py) | [OrderAgentClient](./google-adk/custom_sdk/client.py) | [demo](./google-adk/demo/main.py) |
+| [Eino](./eino/README.md) | [Generate 和 InvokableRun](./eino/framework/loop/loop.go) | [ChatModelAgent 和 Runner](./eino/sdk/agent/agent.go) | [customsdk.Client](./eino/custom_sdk/client.go) | [demo](./eino/demo/app/app.go) |
 
 ## 三个入口，两个循环
 
 ```mermaid
 flowchart LR
     A["framework 入口"] --> B["应用手写的循环"]
-    D["demo 业务调用"] --> S["订单 SDK"] --> B
-    P["preset 入口"] --> R["框架内置的循环"]
+    D["demo 业务调用"] --> S["custom_sdk 自己封装的订单 SDK"] --> B
+    P["sdk 入口"] --> R["框架内置的循环"]
     B --> C["模型适配器和订单工具"]
     R --> C
 ```
 
-- **手写循环**。从 `framework/` 入口跟进循环体。观察一次模型回复里的多个调用如何逐个执行，工具结果怎样与调用 ID 配对，哪些分支会结束循环。
-- **内置循环**。打开 `preset/`，找同样的模型和工具交给了哪个 Agent 或 Runner。上一条路径手写的历史维护和工具调度，这里交给了框架。
-- **通过 SDK 调用**。从 `demo/` 跟进 Python 的 `order_sdk/` 或 Go 的 `ordersdk/`。客户端封装手写循环，负责准备模型、设置运行限制、收集工具记录和返回结果。业务方拿到回答和查询记录，无需拼接模型消息。
+- **当框架用**。从 `framework/` 入口跟进循环体。观察一次模型回复里的多个调用如何逐个执行，工具结果怎样与调用 ID 配对，哪些分支会结束循环。
+- **当 SDK 用**。打开 `sdk/`，找同样的模型和工具交给了哪个 Agent 或 Runner。上一条路径手写的历史维护和工具调度，这里交给了框架。
+- **自己封装 SDK**。从 `demo/` 跟进 `custom_sdk/`。客户端封装 `framework/` 的手写循环，负责准备模型、设置运行限制、收集工具记录和返回结果。业务方拿到回答和查询记录，无需拼接模型消息。
 
 这四份订单 SDK 都是项目内的示例库。它们各自和对应框架一起运行，尚未发布成独立安装包。顶层 [sdks/](../sdks/README.md) 演示如何调用 Claude Code、Codex 和 DeepSeek Harness 的现成运行时。
 
@@ -35,7 +35,7 @@ flowchart LR
 ```bash
 uv sync --locked
 uv run --locked python -m framework.main --check
-uv run --locked python -m preset.main --check
+uv run --locked python -m sdk.main --check
 uv run --locked python -m demo.main --check
 ```
 
@@ -44,7 +44,7 @@ uv run --locked python -m demo.main --check
 ```bash
 go mod download
 go run ./framework --check
-go run ./preset --check
+go run ./sdk --check
 go run ./demo --check
 ```
 

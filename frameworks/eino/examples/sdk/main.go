@@ -1,4 +1,4 @@
-// 保留 go run ./examples/sdk，和 go run ./demo 共用一个业务入口。
+// go run ./examples/sdk 是业务方调用自封装订单 SDK 的旧入口，等价于 go run ./demo。
 package main
 
 import "github.com/puppylpg/agent-runtimes/frameworks/eino/demo/app"

@@ -3,7 +3,7 @@
 import json
 
 from cli import run_cli
-from order_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest, OrderResult
+from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest, OrderResult
 
 
 async def answer_order_question(question: str, config: OrderAgentConfig) -> OrderResult:
@@ -23,9 +23,9 @@ async def ask(prompt: str) -> None:
 
 
 async def check() -> None:
-    from checks import check_sdk
+    from checks import check_custom_sdk
 
-    await check_sdk()
+    await check_custom_sdk()
 
 
 def main() -> None:

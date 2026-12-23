@@ -17,7 +17,7 @@ module-root = ""
 module-name = "shared"
 
 # 整个仓库共用一棵项目树。分析每个示例时，优先查找它自己的 uv 环境，
-# 避免同名的 framework、order_sdk 包以及不同版本的 openai 相互干扰。
+# 避免同名的 framework、sdk、custom_sdk 包以及不同版本的 openai 相互干扰。
 [tool.basedpyright]
 executionEnvironments = [
     { root = "frameworks/agentscope", extraPaths = ["frameworks/agentscope/.venv/lib/python*/site-packages", "frameworks/agentscope/.venv/Lib/site-packages", "."] },

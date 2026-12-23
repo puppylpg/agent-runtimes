@@ -95,8 +95,8 @@ async def expect_truncation():
             raise AssertionError("模型输出被截断，却仍然给出了最终答案。")
 
 
-async def check_preset() -> None:
-    from preset.agent import run_order_agent
+async def check_sdk() -> None:
+    from sdk.agent import run_order_agent
 
     async with offline_client() as (model, client, requests):
         events = [event async for event in run_order_agent(PROMPT, model, client)]
@@ -136,10 +136,10 @@ async def check_framework() -> None:
     print(f"[检查通过] 手写循环按 ID 回传四笔查询，{ANSWER}。已验证重复 ID、截断回复和调用上限。")
 
 
-async def check_sdk() -> None:
+async def check_custom_sdk() -> None:
     from demo.main import answer_order_question
     from framework.model import DeepSeekClient
-    from order_sdk import OrderAgentConfig, OrderAgentError
+    from custom_sdk import OrderAgentConfig, OrderAgentError
 
     config = OrderAgentConfig.from_env(OFFLINE_ENV)
     requests = []
@@ -147,7 +147,7 @@ async def check_sdk() -> None:
         requests.clear()
         http = offline_http(requests)
         # 只替换网络，业务 demo 仍通过公开接口创建和关闭客户端。
-        with patch("order_sdk.client.DeepSeekClient", partial(DeepSeekClient, http_client=http)):
+        with patch("custom_sdk.client.DeepSeekClient", partial(DeepSeekClient, http_client=http)):
             try:
                 result = await answer_order_question(PROMPT, replace(config, max_llm_calls=limit))
             except OrderAgentError as error:

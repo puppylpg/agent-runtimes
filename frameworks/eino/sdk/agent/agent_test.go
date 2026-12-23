@@ -10,7 +10,7 @@ import (
 
 	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/deepseek"
 	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/preset/agent"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/sdk/agent"
 )
 
 // 检查 ADK 传出的完整事件，防止把截断的金额当成正常答案。

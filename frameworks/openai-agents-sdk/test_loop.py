@@ -10,7 +10,7 @@ from openai.types.chat import ChatCompletion
 
 from framework.components import DeepSeekClient, create_model, order_tool
 from framework.loop import run_loop
-from order_sdk import OrderAgentClient, OrderAgentConfig, OrderAgentError, OrderRequest
+from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderAgentError, OrderRequest
 
 
 def query(call_id: str):
@@ -46,7 +46,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_sdk_reports_limit(self):
         config = OrderAgentConfig(api_key="offline", base_url="https://offline.invalid", max_turns=1)
-        with patch("order_sdk.client.create_model", return_value=ScriptedModel([[query("a")]])):
+        with patch("custom_sdk.client.create_model", return_value=ScriptedModel([[query("a")]])):
             async with OrderAgentClient(config) as client:
                 with self.assertRaises(OrderAgentError) as error:
                     await client.ask(OrderRequest("查订单"))
@@ -59,7 +59,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         model = ScriptedModel([
             [query("a")], [assistant_message("已查询")], [assistant_message("请提供订单号")],
         ])
-        with patch("order_sdk.client.create_model", return_value=model):
+        with patch("custom_sdk.client.create_model", return_value=model):
             async with client:
                 first = await client.ask(request)
                 second = await client.ask(OrderRequest("查一笔订单"))

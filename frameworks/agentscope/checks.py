@@ -17,11 +17,11 @@ from agentscope.types import ReplyFinishedReason
 from shared.deepseek_config import DeepSeekConfig, load_deepseek
 from shared.orders import SCENARIO, load_scenario
 
-from order_sdk import OrderAgentClient, OrderAgentConfig, OrderAgentError, OrderRequest
+from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderAgentError, OrderRequest
 from demo.main import answer_order_question
 from framework.components import LoopError, build_toolkit, create_model
 from framework.loop import invoke, run_loop
-from preset.agent import completed_answer
+from sdk.agent import completed_answer
 
 TEST_ENV = {
     "DEEPSEEK_API_KEY": "offline-check-only",
@@ -91,7 +91,7 @@ def offline_http(config: DeepSeekConfig, *, hang: bool = False, truncated: bool 
         yield http_client, requests
 
 
-async def check_sdk() -> None:
+async def check_custom_sdk() -> None:
     # 只传虚构环境字典；不读 .env、真实 Key 或模型服务。
     config = OrderAgentConfig.from_env(TEST_ENV)
     assert config.model == "offline-model" and config.base_url == "https://offline.invalid/v1"
@@ -149,13 +149,13 @@ async def check_sdk() -> None:
     assert http_client.is_closed
 
     # 配置的数据目录无法加载时，错误转换为业务异常，连接仍由上下文释放。
-    with TemporaryDirectory(prefix="order-sdk-empty-") as directory:
+    with TemporaryDirectory(prefix="custom-sdk-empty-") as directory:
         missing_data = replace(config, shared_dir=Path(directory))
         with offline_http(missing_data) as (http_client, requests):
             await expect_async_error("execution", answer_order_question(request.question, missing_data))
         assert http_client.is_closed and not requests
 
-    print("[检查通过] demo → order_sdk → 手写循环，覆盖请求隔离、工具记录、轮数上限、超时与关闭。")
+    print("[检查通过] demo → custom_sdk → 手写循环，覆盖请求隔离、工具记录、轮数上限、超时与关闭。")
 
 
 async def check_framework() -> None:
@@ -189,12 +189,12 @@ async def check_framework() -> None:
     print("[检查通过] 手写循环，验证了调用 ID、工具结果回传、最终回答、截断及轮数上限。")
 
 
-async def check_preset() -> None:
-    from preset.main import ask
+async def check_sdk() -> None:
+    from sdk.main import ask
 
     await check_tools()
     config = load_deepseek(TEST_ENV)
-    with offline_http(config) as (client, requests), patch("preset.main.load_deepseek", return_value=config):
+    with offline_http(config) as (client, requests), patch("sdk.main.load_deepseek", return_value=config):
         answer = await ask(SCENARIO["defaultPrompt"])
     assert answer == "两笔演示订单合计 428 元。"
     assert len(requests) == 2 and client.is_closed

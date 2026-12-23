@@ -1,5 +1,5 @@
 // Package loop 用 Eino 的模型、消息和工具接口手写订单助手的 Agent Loop。
-// 命令行和 ordersdk 共用这段代码，各自决定怎样展示或记录工具调用。
+// 命令行和 customsdk 共用这段代码，各自决定怎样展示或记录工具调用。
 package loop
 
 import (

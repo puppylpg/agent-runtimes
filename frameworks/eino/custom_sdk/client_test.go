@@ -1,5 +1,5 @@
 // 使用外部测试包，从业务调用方的角度验证公开接口，不依赖 Client 的私有字段。
-package ordersdk_test
+package customsdk_test
 
 import (
 	"context"
@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/ordersdk"
+	"github.com/puppylpg/agent-runtimes/frameworks/eino/custom_sdk"
 )
 
-func config(baseURL string) ordersdk.Config {
-	return ordersdk.Config{
+func config(baseURL string) customsdk.Config {
+	return customsdk.Config{
 		APIKey: "offline-fixture", BaseURL: baseURL + "/v1", Model: "offline-fixture",
 		SharedDir: "../../../shared", Timeout: time.Second,
 	}
@@ -23,7 +23,7 @@ func config(baseURL string) ordersdk.Config {
 func TestNewRequiresExplicitSharedDir(t *testing.T) {
 	cfg := config("http://127.0.0.1")
 	cfg.SharedDir = ""
-	if _, err := ordersdk.New(cfg); err == nil || !strings.Contains(err.Error(), "SharedDir") {
+	if _, err := customsdk.New(cfg); err == nil || !strings.Contains(err.Error(), "SharedDir") {
 		t.Fatalf("expected SharedDir validation, got %v", err)
 	}
 }
@@ -46,11 +46,11 @@ func TestRunRejectsModelFailureAndIncompleteAnswers(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			}))
 			defer server.Close()
-			client, err := ordersdk.New(config(server.URL))
+			client, err := customsdk.New(config(server.URL))
 			if err != nil {
 				t.Fatal(err)
 			}
-			response, err := client.Run(context.Background(), ordersdk.Request{})
+			response, err := client.Run(context.Background(), customsdk.Request{})
 			if err == nil || !strings.Contains(err.Error(), tc.wantError) || response.Answer != "" {
 				t.Fatalf("expected %q with no answer, got %q, %v", tc.wantError, response.Answer, err)
 			}
@@ -69,16 +69,16 @@ func TestRunPreservesCancellationAndDeadline(t *testing.T) {
 	defer server.Close()
 	cfg := config(server.URL)
 	cfg.Timeout = 20 * time.Millisecond
-	client, err := ordersdk.New(cfg)
+	client, err := customsdk.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := client.Run(ctx, ordersdk.Request{}); !errors.Is(err, context.Canceled) {
+	if _, err := client.Run(ctx, customsdk.Request{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
-	if _, err := client.Run(context.Background(), ordersdk.Request{}); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := client.Run(context.Background(), customsdk.Request{}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
 	}
 }
