@@ -53,7 +53,7 @@ uv run --locked python -m demo.main --check
 
 ## 框架示例的四个目录和三个入口
 
-每个框架子项目都按下面的方式组织代码。SDK 是供调用的库，业务程序从 `demo/` 启动。Go 的包名写作 `ordersdk`，Python 的包名写作 `order_sdk`。
+从仓库根目录展开 `frameworks/agentscope/`，就能在同一处看到 AgentScope 的几种用法。在 `framework/` 里，我们用 AgentScope 的组件自己搭建循环。在 `preset/` 里，我们把 AgentScope 当 SDK 用，直接调用 `Agent.reply()`。另外两个目录 `order_sdk/` 和 `demo/` 展示如何封装和使用自己的订单 SDK。其他三个框架沿用这个结构，Go 的包名写作 `ordersdk`。
 
 | 目录 | 谁负责什么 | 用 AgentScope 看代码 |
 | --- | --- | --- |
@@ -101,9 +101,13 @@ done
 python3 scripts/setup_openidea.py
 ```
 
-[配置脚本](./scripts/setup_openidea.py) 把六个子项目附加到同一个 OpenIDEA 工作区，按本机路径生成各自的解释器和 12 个 Run/Debug 配置。它只在仓库内创建缺少的 `.openidea/` 文件，保留已有文件。个人配置、虚拟环境和密钥都不进 Git。若还要单独调试根目录的 `shared/` 模块，可在根目录执行 `uv venv --python 3.12`，再运行 `uv pip install --python .venv/bin/python -e '.[mcp]'`。已有根环境时跳过创建步骤。
+在 OpenIDEA 里只打开 `agent-runtimes/` 这一个根目录。[配置脚本](./scripts/setup_openidea.py) 在根目录的 `.openidea/run.toml` 里生成 12 个 Run/Debug 配置。每个配置分别指定工作目录和解释器。[根目录的 pyproject.toml](./pyproject.toml) 为各示例指定独立的依赖搜索路径，方便在同一个项目里阅读和调试代码。
 
-在 OpenIDEA 打开仓库根目录，已打开的项目可重新打开以加载工作区。运行菜单中选择 `agentscope / framework`、`agentscope / preset` 或 `agentscope / demo`，其他框架同理。三个预置 Harness SDK 选择各自的 `main`。**默认运行会请求真实模型**，离线调试请先在 `Run → Edit Configurations…` 的 Arguments 中填入 `--check`。
+- **项目树**。展开 `agent-runtimes → frameworks → agentscope`，就能看到 `framework/`、`preset/`、`order_sdk/` 和 `demo/`。
+- **运行菜单**。选择 `agentscope / framework`、`agentscope / preset` 或 `agentscope / demo`。其他框架同理。三个预置 Harness SDK 选择各自的 `main`。默认运行会请求真实模型，离线调试请先在 `Run → Edit Configurations…` 的 Arguments 中填入 `--check`。
+- **从旧版升级**。如果项目树把 AgentScope 等目录和仓库并列显示，重新执行 `python3 scripts/setup_openidea.py`，再重新打开仓库。脚本会迁移与旧版输出完全一致的工作区和解释器设置，保留手动修改过的文件和个人的 `run.local.toml`。
+
+要单独调试根目录的 `shared/` 模块，可在根目录执行 `uv venv --python 3.12`，再运行 `uv pip install --python .venv/bin/python -e '.[mcp]'`。已有根环境时跳过创建步骤。
 
 只想手动配置一个入口时，可以直接在 `Run → Edit Configurations…` 新建 Python 配置。以打开整个仓库、调试 AgentScope 为例。
 
@@ -145,10 +149,10 @@ Claude Code 和 DeepSeek Harness 的客户端都会在基址后追加 `/v1/messa
 agent-runtimes/
 ├── frameworks/
 │   ├── agentscope/               # Python，下面展开四个目录
-│   │   ├── framework/            # 框架组件与手写循环
-│   │   ├── preset/               # 框架内置循环
-│   │   ├── order_sdk/            # 封装手写循环的业务库
-│   │   └── demo/                 # 调用业务库的应用
+│   │   ├── framework/            # 当作框架使用，自己组装 Agent Loop
+│   │   ├── preset/               # 当作 SDK 使用，直接调用 Agent.reply()
+│   │   ├── order_sdk/            # 把手写循环封装成订单 SDK
+│   │   └── demo/                 # 业务方调用订单 SDK
 │   ├── openai-agents-sdk/        # Python，同样的目录结构
 │   ├── google-adk/               # Python，同上
 │   └── eino/                     # Go，SDK 包名为 ordersdk
@@ -160,7 +164,7 @@ agent-runtimes/
 ├── shared/                       # 订单、场景、查询函数、MCP 服务和模型配置
 └── scripts/
     ├── check.py                  # 统一离线检查
-    └── setup_openidea.py         # 生成本机 Python 工作区和调试配置
+    └── setup_openidea.py         # 在根项目中生成 Python 调试配置
 ```
 
 ### 各示例为什么选用这些协议

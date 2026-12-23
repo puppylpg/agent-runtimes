@@ -15,3 +15,16 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-root = ""
 module-name = "shared"
+
+# 整个仓库共用一棵项目树。分析每个示例时，优先查找它自己的 uv 环境，
+# 避免同名的 framework、order_sdk 包以及不同版本的 openai 相互干扰。
+[tool.basedpyright]
+executionEnvironments = [
+    { root = "frameworks/agentscope", extraPaths = ["frameworks/agentscope/.venv/lib/python*/site-packages", "frameworks/agentscope/.venv/Lib/site-packages", "."] },
+    { root = "frameworks/google-adk", extraPaths = ["frameworks/google-adk/.venv/lib/python*/site-packages", "frameworks/google-adk/.venv/Lib/site-packages", "."] },
+    { root = "frameworks/openai-agents-sdk", extraPaths = ["frameworks/openai-agents-sdk/.venv/lib/python*/site-packages", "frameworks/openai-agents-sdk/.venv/Lib/site-packages", "."] },
+    { root = "sdks/claude-sdk", extraPaths = ["sdks/claude-sdk/.venv/lib/python*/site-packages", "sdks/claude-sdk/.venv/Lib/site-packages", "."] },
+    { root = "sdks/codex-sdk", extraPaths = ["sdks/codex-sdk/.venv/lib/python*/site-packages", "sdks/codex-sdk/.venv/Lib/site-packages", "."] },
+    { root = "sdks/deepseek-harness-sdk", extraPaths = ["sdks/deepseek-harness-sdk/.venv/lib/python*/site-packages", "sdks/deepseek-harness-sdk/.venv/Lib/site-packages", "."] },
+    { root = "." },
+]

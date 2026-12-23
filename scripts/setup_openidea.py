@@ -1,4 +1,4 @@
-"""为本机生成 OpenIDEA 工作区与 Python 调试配置，保留已有配置文件。"""
+"""将仓库作为一个 OpenIDEA 项目打开，每个示例使用自己的 uv 环境。"""
 
 import json
 import os
@@ -13,20 +13,26 @@ def quote(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def create(project: Path, name: str, content: str) -> None:
-    path = project / ".openidea" / name
-    path.parent.mkdir(exist_ok=True)
-    try:
+def configure(name: str, content: str, *, previous: str = "") -> None:
+    """仅自动迁移与旧脚本输出完全相同的文件，保留用户自己的配置。"""
+    path = ROOT / ".openidea" / name
+    if path.exists():
+        current = path.read_text(encoding="utf-8")
+        if current == content:
+            return
+        if not previous or current != previous or path.is_symlink():
+            print("保留已有文件，请手动核对", path.relative_to(ROOT))
+            return
+        path.write_text(content, encoding="utf-8")
+        print("已迁移", path.relative_to(ROOT))
+    else:
         with path.open("x", encoding="utf-8") as file:
             file.write(content)
-    except FileExistsError:
-        print("保留已有文件", path.relative_to(ROOT))
-    else:
         print("已创建", path.relative_to(ROOT))
 
 
 def run_config(project: Path, name: str) -> str:
-    # 用子项目目录作为工作目录。模块入口能找到同级的 framework、order_sdk 等包。
+    # 配置都属于仓库根项目，工作目录、模块搜索路径和解释器仍按子目录选择。
     python = quote(str(project / PYTHON))
     if name == "main":
         mode, target, args = "script", "main.py", ["main.py"]
@@ -34,14 +40,19 @@ def run_config(project: Path, name: str) -> str:
         mode, target, args = "module", f"{name}.main", ["-m", f"{name}.main"]
     return f"""[[configurations]]
 id = {quote(f"user:{project.name}-{name}")}
-name = "{name}"
+name = {quote(f"{project.name} / {name}")}
 kind = "python"
 command = {python}
 args = {json.dumps(args)}
-cwd = "."
+cwd = {quote(project.relative_to(ROOT).as_posix())}
 debug-adapter = "debugpy"
 params = {{ command = {python}, interpreter = {python}, mode = "{mode}", {mode} = "{target}" }}
 """
+
+
+def workspace(members: list[str]) -> str:
+    data = {"version": 1, "name": ROOT.name, "projects": members}
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
 def main() -> None:
@@ -56,22 +67,24 @@ def main() -> None:
             print(f"请先在 {project.relative_to(ROOT)} 执行 uv sync --locked")
         raise SystemExit(1)
 
-    # 把子项目分别附加到当前仓库，让编辑器按项目加载解释器和语言服务。
-    members = [".", *(p.relative_to(ROOT).as_posix() for p in projects)]
-    workspace = {"version": 1, "name": ROOT.name, "projects": members}
-    create(ROOT, "workspace.json", json.dumps(workspace, ensure_ascii=False, indent=2) + "\n")
-    dependencies = "".join(f"{quote(str(p))} = [{quote(str(ROOT))}]\n" for p in projects)
-    create(
-        ROOT,
+    # 唯一的工作区成员是仓库自身。状态栏可从当前文件向上查找最近的 .venv。
+    (ROOT / ".openidea").mkdir(exist_ok=True)
+    old_members = [".", *(p.relative_to(ROOT).as_posix() for p in projects)]
+    configure("workspace.json", workspace(["."]), previous=workspace(old_members))
+    settings = '[languages.python]\ninterpreter = ""\n'
+    old_dependencies = "".join(f"{quote(str(p))} = [{quote(str(ROOT))}]\n" for p in projects)
+    configure(
         "settings.toml",
-        '[languages.python]\ninterpreter = ""\n\n[projectStructure.memberDependencies]\n' + dependencies,
+        settings,
+        previous=settings + "\n[projectStructure.memberDependencies]\n" + old_dependencies,
     )
 
+    configs = []
     for project in projects:
-        python = quote(str(project / PYTHON))
-        create(project, "settings.toml", f"[languages.python]\ninterpreter = {python}\n")
         entries = ("framework", "preset", "demo") if project.parent.name == "frameworks" else ("main",)
-        create(project, "run.local.toml", "\n".join(run_config(project, entry) for entry in entries))
+        configs.extend(run_config(project, entry) for entry in entries)
+    # OpenIDEA 合并加载 run.toml 和个人的 run.local.toml。原有个人入口保持不变。
+    configure("run.toml", "\n".join(configs))
 
 
 if __name__ == "__main__":
