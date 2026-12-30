@@ -1,0 +1,149 @@
+sdks/deepseek-harness-sdk/main.py
+  s_c989e1750f7c82::t_fe1526fae58e4d 15
+docs/running.md
+  s_2bfddfac220d43::t_cd1024df63546b 79
+sdks/pi-rpc/README.md
+  s_c0cd2d27bbbf6e::t_57e3861bc8db69 12
+shared/pi/mock.mts
+  s_2bfddfac220d43::t_d7de513efb0f8f 34-36,39,77-79
+frameworks/google-adk/README.md
+  s_94ae286e088780::t_54a2c49aa75cc1 15,33
+frameworks/pi/framework/loop.ts
+  s_408c1352fa9bc9::t_86b8d32968ab64 5,7-12,18-28,30-49
+  s_c0cd2d27bbbf6e::t_e76837b2a0e24b 1-4,6,13-17,29
+pyproject.toml
+  s_2bfddfac220d43::t_b989d1f143ab9f 8,20,26,30-31,34-37
+  s_859cb3bde661e8::t_8d785f5505f7ed 33
+sdks/google-adk/README.md
+  s_94ae286e088780::t_7ea74812e6019e 11
+sdks/claude-sdk/main.py
+  s_c989e1750f7c82::t_5e021b1e03a2c0 3,85
+sdks/codex-sdk/main.py
+  s_c989e1750f7c82::t_793c69ed8060ad 84
+frameworks/pi/README.md
+  s_c0cd2d27bbbf6e::t_4a2f77bd96eade 1
+shared/pi/cli.mts
+  s_2bfddfac220d43::t_32049347996abe 12-23,34
+sdks/pi-embed-runtime/agent.ts
+  s_bdd560eb1edced::t_0bf0afeec2fdeb 1-90
+sdks/pi-rpc/checks.py
+  s_2bfddfac220d43::t_577b9ff00b4932 7,12,39,49,59-62,84,87,100-104
+scripts/project_support.py
+  s_2bfddfac220d43::t_4116d13d8f1d15 3,11-17
+  s_859cb3bde661e8::t_7a8f72e2557da5 8
+shared/pi/components.mts
+  s_c0cd2d27bbbf6e::t_a87e94ef20a2e0 1-2,4-8,11,15,21,25,33-35
+sdks/deepseek-harness-sdk/README.md
+  s_6768c2680a45e0::t_67379b2d2b1684 38,41
+tests/test_setup_openidea.py
+  s_2bfddfac220d43::t_251b6d9a2ac1d2 20,40,46-48,56-60,64-78,138
+  s_859cb3bde661e8::t_87265e5a41207a 100-122
+shared/deepseek_config.py
+  s_2bfddfac220d43::t_d444e0e09b09d4 4
+frameworks/pi/test.ts
+  s_2bfddfac220d43::t_49ec7d5ab05134 4,10-11
+tests/test_project_support.py
+  s_2bfddfac220d43::t_648f56f4cd994a 1,61-83
+shared/pi/orders.mts
+  s_c0cd2d27bbbf6e::t_dcc9bc9edf983e 1
+scripts/check.py
+  s_2bfddfac220d43::t_ba9eeb5a4a5e99 9,11,16,20-21,42,50-51,60-63,66
+  s_859cb3bde661e8::t_736894871adc2e 27,29-31
+docs/model-protocols.md
+  s_2bfddfac220d43::t_ae6d3b82f63b84 121
+scripts/setup_openidea.py
+  s_2bfddfac220d43::t_9f9297d548a03c 8,10,14,59,61,63,74,85-86,97-99,101-102
+  s_859cb3bde661e8::t_dcc5fd4b0ff015 89-93
+sdks/pi-agent-core/README.md
+  s_c0cd2d27bbbf6e::t_b5883c30f827df 1,5-8
+sdks/openai-agents-sdk-v1/main.py
+  s_c989e1750f7c82::t_f6288b8581c5b2 23
+sdks/pi-rpc/main.py
+  s_c989e1750f7c82::t_7a2519bd12b9ea 16
+shared/order_mcp.py
+  s_2bfddfac220d43::t_6b120e9d40b548 1,3
+docs/openidea.md
+  s_859cb3bde661e8::t_a4e36d715b6bac 15
+frameworks/pi/sdk/README.md
+  s_c0cd2d27bbbf6e::t_e2fe8eb09759de 1
+sdks/pi-agent-core/agent.ts
+  s_c0cd2d27bbbf6e::t_0121f977552391 1-4,6-8,13-17,21,39
+sdks/pi-rpc/agent.py
+  s_2bfddfac220d43::t_2bd467f264c870 10,34-39,43,59-60,65,86-88,97,102,105
+docs/source-code.md
+  s_2bfddfac220d43::t_d5c064147c22ab 20
+sdks/README.md
+  s_2bfddfac220d43::t_f605400b8fa198 1,38-40,49-50,53,62,64-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "df9e88bbc87c5f1bbf509d0cf347ee3e6178b903",
+  "prompts": {},
+  "sessions": {
+    "s_2bfddfac220d43": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6e2-9850-7e31-acce-64569af153c5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_408c1352fa9bc9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6f6-9ee2-76a0-9457-00219025464a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_6768c2680a45e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5de-373e-7520-8f66-3aa73848ecd2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_859cb3bde661e8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6e2-bf28-7ec0-91b8-5d2789659624",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_94ae286e088780": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6ff-4552-7b23-8713-2b72dd7d19b5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_bdd560eb1edced": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6f6-7d7e-7281-b96e-0833240d83b1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_c0cd2d27bbbf6e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6ff-5915-7cb3-b2c6-4128c46addd0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_c989e1750f7c82": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6f1-222b-72b1-a0ad-581474924d31",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    }
+  }
+}
