@@ -1,0 +1,97 @@
+sdks/deepseek-harness-sdk/agent.py
+  s_6768c2680a45e0::t_67588320a684c4 29-30,76,102,107-108
+sdks/claude-sdk/README.md
+  s_95fea3152709fb::t_6711afd51b991c 3-42,44-46,48-50,52,54-58,73,93,102
+frameworks/eino/README.md
+  s_95fea3152709fb::t_5076b44858e311 19
+scripts/check.py
+  s_867d836e2a5f4a::t_24923d6d147868 8-12,14,21,28,30-32,54-55,80-83
+pyproject.toml
+  s_867d836e2a5f4a::t_ea97e334d14584 29
+tests/test_setup_openidea.py
+  s_867d836e2a5f4a::t_62d6caa92dd926 11,22-28,67-96
+sdks/claude-sdk/claude_mcp.py
+  s_95fea3152709fb::t_c255efb2617528 12-13,30-31
+sdks/codex-sdk/agent.py
+  s_31bfdf4691ad9d::t_05a1a3f3edc587 118-119
+  s_6768c2680a45e0::t_b7ca79d4b80b11 22-23,42,54-55,85,126-127
+scripts/setup_openidea.py
+  s_867d836e2a5f4a::t_9583f147e92615 7-11,21,28,76,88-105,108
+scripts/project_support.py
+  s_867d836e2a5f4a::t_876ae031083aba 1-3,5-30
+frameworks/google-adk/README.md
+  s_95fea3152709fb::t_890fb3f171574e 33-46
+sdks/deepseek-harness-sdk/README.md
+  s_6768c2680a45e0::t_95a9c3aa5084f9 3,5-24,26,73
+tests/test_project_support.py
+  s_867d836e2a5f4a::t_da2686d3ed683f 1-59
+frameworks/agentscope/README.md
+  s_95fea3152709fb::t_0bc4e84e3ac253 39-51
+sdks/codex-sdk/README.md
+  s_31bfdf4691ad9d::t_00e484835f0f22 98-99
+  s_6768c2680a45e0::t_a39cb4c08872d7 3,9,37-39,103,107,128,138,143,146,148,151,155,166-167
+README.md
+  s_31bfdf4691ad9d::t_6308b11724aa1b 3,7,64,80,85-86
+docs/tools.md
+  s_31bfdf4691ad9d::t_61d53c6e5e476e 1-12,20-39
+sdks/claude-sdk/agent.py
+  s_95fea3152709fb::t_786e3c64ca876b 49,82-83,85
+frameworks/google-adk/sdk/agent.py
+  s_95fea3152709fb::t_2806ac5bff59b7 56-57
+frameworks/agentscope/framework/components.py
+  s_31bfdf4691ad9d::t_c9c6f93639b562 74
+docs/openidea.md
+  s_31bfdf4691ad9d::t_9f0a96d6f3bbd4 1,7-24,26-49
+frameworks/agentscope/sdk/agent.py
+  s_95fea3152709fb::t_38a7827a5b51da 57-58
+sdks/README.md
+  s_31bfdf4691ad9d::t_d664c85799e35c 8,22
+docs/model-protocols.md
+  s_31bfdf4691ad9d::t_ad4d6ee9506f24 1-133
+docs/running.md
+  s_31bfdf4691ad9d::t_92fb53f7d1d3ab 1,5-17,21-25,31-71
+frameworks/eino/sdk/agent/agent.go
+  s_95fea3152709fb::t_6a442945d62349 39-40
+sdks/codex-sdk/main.py
+  s_6768c2680a45e0::t_c32f55312442b4 58,96-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "6b045b0aabab620c85a1e46670750f85eea1e84d",
+  "prompts": {},
+  "sessions": {
+    "s_31bfdf4691ad9d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5a9-2e0b-75c2-89a4-3f3d8701269a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_6768c2680a45e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5de-373e-7520-8f66-3aa73848ecd2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_867d836e2a5f4a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5f9-77b8-7c63-a002-6c6c9cc29428",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    },
+    "s_95fea3152709fb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5d3-d9ba-7733-9af5-15d81bb1caed",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    }
+  }
+}
