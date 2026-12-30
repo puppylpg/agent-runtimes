@@ -26,8 +26,8 @@ def write_patch(path: Path) -> None:
         "persistent-bash", "persistent-pwsh", "tool-fs", "mcp-resources",
         "session-log-deepseek", "plugin-package-inventory-deepseek", "llm-retry",
     )
-    # dsh 从临时目录启动工具进程。用当前虚拟环境的解释器按模块名启动共享服务，
-    # 就能通过子进程的标准输入和标准输出发现、调用工具，无需另开网络端口。
+    # dsh 用本项目的 Python 解释器启动订单 MCP 服务。这里的 stdio 只连接这两个进程，
+    # Python SDK 与 dsh 另有一条管道传递会话请求和通知。
     mcp = {
         "id": "mcp-orders",
         "name": "@deepseek-ai/dsh-mcp-client",
@@ -73,8 +73,8 @@ def run_order_agent(
         patch = root / "orders.patch.yml"
         write_patch(patch)
         instruction = SCENARIO["systemPrompt"] + f"\n本会话的 get_order 工具全名为 {ORDER_TOOL}。"
-        # 构造 SDK 客户端时先准备配置，start_session 才会启动并初始化 dsh。
-        # SDK 把地址与密钥传到 dsh 的环境中，补丁文件只包含工具配置。
+        # sdk-minimal 会加载 dsh-agent-loop。补丁只调整本次运行的插件和工具。
+        # SDK 把地址与密钥放进子进程的环境，provider 和 model 通过 initialize 发送。
         harness = DeepSeekHarness(
             profile="sdk-minimal",
             patches=(str(patch),),
@@ -99,10 +99,13 @@ def run_order_agent(
 
         # closing 在退出时调用 close()，包括会话初始化失败或用户按下 Ctrl+C 的情况。
         with closing(harness):
+            # 第一次 start_session 才从 deepseek-harness-runtime-bin 启动配套的 dsh。
             session = harness.start_session()
             timer = Timer(timeout, stop_on_timeout)
             timer.start()
             try:
+                # SDK 通过 JSON-RPC 提交一次 session/query。dsh 可以多次请求模型，
+                # 按 tool_use_id 回填工具结果。回调只接收通知，等会话空闲后 run 才返回。
                 result = session.run(prompt, on_notification=show_tool_event)
             except Exception as error:
                 if expired.is_set():

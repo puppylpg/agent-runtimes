@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from scripts import setup_openidea
+from scripts import project_support, setup_openidea
 
 
 class OpenIDEASetupTests(unittest.TestCase):
@@ -19,10 +19,13 @@ class OpenIDEASetupTests(unittest.TestCase):
         self.ide = self.root / ".openidea"
         self.projects = ["frameworks/agentscope", "sdks/claude-sdk"]
         for folder in self.projects:
-            python = self.root / folder / setup_openidea.PYTHON
-            python.parent.mkdir(parents=True)
-            python.touch()
-            (self.root / folder / "pyproject.toml").touch()
+            self.make_project(folder)
+
+    def make_project(self, folder):
+        python = self.root / folder / setup_openidea.PYTHON
+        python.parent.mkdir(parents=True)
+        python.touch()
+        (self.root / folder / "pyproject.toml").touch()
 
     def configure(self):
         with patch.object(setup_openidea, "ROOT", self.root), redirect_stdout(StringIO()):
@@ -60,6 +63,36 @@ class OpenIDEASetupTests(unittest.TestCase):
         _ = runs.write_text(previous)
         self.configure()
         self.assertEqual(runs.read_text(), current)
+
+    def test_upgrade_adds_v1_with_its_own_interpreter(self):
+        self.make_project("frameworks/openai-agents-sdk")
+        self.configure()
+        runs = self.ide / "run.toml"
+        previous = runs.read_text()
+        self.make_project(project_support.V1_PROJECT)
+        with patch.object(project_support, "supports_v1", return_value=True):
+            self.configure()
+            current = runs.read_text()
+            self.configure()
+        self.assertEqual(runs.read_text(), current)
+        self.assertTrue(current.startswith(previous))
+        new_entry = current[len(previous):]
+        self.assertEqual(new_entry.count("[[configurations]]"), 1)
+        self.assertIn('name = "openai-agents-sdk-v1 / main"', new_entry)
+        self.assertIn('cwd = "sdks/openai-agents-sdk-v1"', new_entry)
+        self.assertIn('args = ["main.py"]', new_entry)
+        python = self.root / project_support.V1_PROJECT / setup_openidea.PYTHON
+        self.assertIn(f"interpreter = {setup_openidea.quote(str(python))}", new_entry)
+
+    def test_unsupported_v1_does_not_require_an_environment(self):
+        project = self.root / project_support.V1_PROJECT
+        project.mkdir()
+        (project / "pyproject.toml").touch()
+        with patch.object(project_support, "supports_v1", return_value=False):
+            self.configure()
+        current = (self.ide / "run.toml").read_text()
+        self.assertNotIn(project_support.V1_PROJECT, current)
+        self.assertEqual(current.count("[[configurations]]"), 4)
 
     def test_upgrade_keeps_personal_files(self):
         self.ide.mkdir()

@@ -54,7 +54,8 @@ def completed_answer(result: Msg) -> str:
 
 async def run_with_sdk(model: DeepSeekChatModel, question: str) -> str:
     agent = build_agent(model)
-    # 一次 reply() 包含模型选择工具、框架执行函数、模型根据结果回答的整个过程。
+    # 对照 framework/loop.py 中每次只请求一次模型的 await model(...)。
+    # 这里由同一 Python 进程中的 Agent 反复调模型和 Toolkit，返回的消息可包含多次查询。
     async with asyncio.timeout(180) as timeout:
         result = await agent.reply(UserMsg(name="user", content=question))
     # 框架可能把超时造成的取消转换成一条中断消息。

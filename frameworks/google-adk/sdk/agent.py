@@ -53,6 +53,8 @@ async def run_order_agent(prompt: str, model: str, client: DeepSeekClient) -> As
             run_config=RunConfig(max_llm_calls=6),
         )
         async with aclosing(events):
+            # 每次迭代取一个事件。ADK 会在当前进程里按调用 ID 配对工具结果，
+            # 这里无需像 framework/loop.py 那样维护 request.contents 或重新执行工具。
             async for event in events:
                 # is_final_response() 为真也可能只得到截断的文本。
                 require_complete(event)

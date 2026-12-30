@@ -5,21 +5,31 @@ import os
 import subprocess
 import sys
 
+if __package__:
+    from .project_support import V1_PROJECT, include_project
+else:
+    from project_support import V1_PROJECT, include_project
+
 ROOT = Path(__file__).resolve().parent.parent
-# 六个项目分别锁定依赖。每条命令在子项目目录运行，uv 才会选到相应的环境。
+# 各项目分别锁定依赖。每条命令在子项目目录运行，uv 才会选到相应的环境。
 python = ["uv", "run", "--locked", "--no-sync", "python"]
 modes = ("framework", "sdk", "demo")
 python_projects = [
     "sdks/claude-sdk",
     "sdks/codex-sdk",
     "sdks/deepseek-harness-sdk",
+    V1_PROJECT,
     "frameworks/openai-agents-sdk",
     "frameworks/google-adk",
     "frameworks/agentscope",
 ]
 # 先单独验证共享查询，再检查每个 SDK 的工具包装，便于区分两层的错误。
 checks = [(".", [sys.executable, "-m", "unittest", "discover", "-s", "tests"])]
+skipped = []
 for project in python_projects:
+    if not include_project(project):
+        skipped.append(project)
+        continue
     project_dir = ROOT / project
     source_files = []
     for directory, subdirs, filenames in os.walk(project_dir):
@@ -41,9 +51,10 @@ for project in python_projects:
             checks.append((project, [*python, "-m", f"{mode}.main", "--check"]))
     else:
         checks.append((project, [*python, "main.py", "--check"]))
+    if project in ("frameworks/openai-agents-sdk", V1_PROJECT):
+        checks.append((project, [*python, "-m", "unittest", "discover"]))
 
 checks.extend([
-    ("frameworks/openai-agents-sdk", [*python, "-m", "unittest", "discover"]),
     ("frameworks/eino", ["go", "vet", "./..."]),
     ("frameworks/eino", ["go", "build", "./..."]),
     ("frameworks/eino", ["go", "test", "./..."]),
@@ -66,4 +77,7 @@ for project, command in checks:
         print(f"检查失败：{error}", file=sys.stderr)
         sys.exit(1)
 
-print("\n全部本地检查通过；未调用真实模型。")
+if skipped:
+    print(f"\n本平台可用的检查均通过，已跳过 {', '.join(skipped)}。未调用真实模型。")
+else:
+    print("\n全部本地检查通过。未调用真实模型。")

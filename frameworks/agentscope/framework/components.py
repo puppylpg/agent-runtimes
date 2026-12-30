@@ -71,7 +71,7 @@ def build_toolkit(
         arguments = {"orderId": orderId}
         if on_tool_event:
             on_tool_event(ToolEvent("started", "get_order", arguments.copy()))
-        # 订单号校验、商品查询和错误码都由六个 Python 项目共用的函数处理。
+        # 各 Python 示例共用 lookup_order 校验订单号、查询商品并返回错误码。
         result = lookup_order(orderId, orders)
         # 同一笔结果有两个去向。把 JSON 文本交还模型，同时把字典副本发给
         # 观察者，业务程序就可以直接访问金额、状态或错误码，无需解析终端输出。

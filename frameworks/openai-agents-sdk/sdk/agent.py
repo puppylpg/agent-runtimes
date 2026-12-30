@@ -14,7 +14,8 @@ async def run_order_agent(question: str, model: Model, on_lookup: LookupObserver
         model_settings=model_settings(),
         tools=[order_tool(on_lookup)],
     )
-    # 与 framework/loop.py 对照。模型调用、调用 ID 配对以及下一轮输入都由 Runner 管理。
+    # v0 由 Python Runner 管理工具调用 ID 和下一轮输入。对照 sdks/openai-agents-sdk-v1/，
+    # 新入口 Agent.run() 也在本进程里运行，推进循环的代码换成了 Rust Codex Core。
     result = await Runner.run(
         agent, input=question, max_turns=6, run_config=RunConfig(tracing_disabled=True),
     )

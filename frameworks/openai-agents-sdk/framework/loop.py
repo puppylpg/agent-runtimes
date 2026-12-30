@@ -19,6 +19,8 @@ async def run_loop(
     history = ItemHelpers.input_to_new_input_list(question)
     seen_ids: set[str] = set()
     for _ in range(max_turns):
+        # get_response 只请求一次模型。应用拿到整批调用，可以在下面决定如何执行和回填。
+        # v1 示例使用 Agent.run，等它返回时，一轮问答中的多次模型请求已经结束。
         response = await model.get_response(
             system_instructions=SCENARIO["systemPrompt"],
             input=history,

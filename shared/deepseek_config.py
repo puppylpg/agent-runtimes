@@ -1,4 +1,4 @@
-"""六个 Python 示例共用同一组模型参数。
+"""各 Python 示例共用同一组模型参数。
 
 在入口处读一次配置，再把需要的字段传给各 SDK。这样模型客户端无须了解 zsh，
 本地检查也可以传入虚构配置。Go 入口的对应实现见 frameworks/eino/internal/deepseek。
@@ -23,7 +23,7 @@ class DeepSeekConfig:
 
     @property
     def responses_base_url(self) -> str:
-        # Codex 和四个框架使用同一个官方域名。Codex 追加 /responses，
+        # Codex SDK 和 Agents SDK v1 的运行时在这个根地址后追加 /responses，
         # 框架的 Chat Completions 客户端追加 /chat/completions。
         return self.base_url
 

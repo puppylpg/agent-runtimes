@@ -36,6 +36,8 @@ func Run(ctx context.Context, chatModel model.ToolCallingChatModel, orderTool to
 	runner := adk.NewRunner(ctx, adk.RunnerConfig{Agent: agent, EnableStreaming: false})
 	events := runner.Query(ctx, prompt)
 	finalAnswer := ""
+	// 对照 framework/loop 里的 Generate。这里每次 Next 取一个事件，同一轮生成
+	// 可以产生多笔订单的工具事件。ChatModelAgent 在当前 Go 进程内维护消息历史。
 	for {
 		event, ok := events.Next()
 		if !ok {

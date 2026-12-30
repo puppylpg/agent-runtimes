@@ -4,6 +4,11 @@ import json
 import os
 from pathlib import Path
 
+if __package__:
+    from .project_support import V1_PROJECT, include_project
+else:
+    from project_support import V1_PROJECT, include_project
+
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = Path(".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
 
@@ -13,14 +18,14 @@ def quote(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def configure(name: str, content: str, *, previous: str = "") -> None:
+def configure(name: str, content: str, *, previous: list[str]) -> None:
     """仅自动迁移与旧脚本输出完全相同的文件，保留用户自己的配置。"""
     path = ROOT / ".openidea" / name
     if path.exists():
         current = path.read_text(encoding="utf-8")
         if current == content:
             return
-        if not previous or current != previous or path.is_symlink():
+        if not current or current not in previous or path.is_symlink():
             print("保留已有文件，请手动核对", path.relative_to(ROOT))
             return
         path.write_text(content, encoding="utf-8")
@@ -68,6 +73,7 @@ def main() -> None:
         path.parent
         for group in ("frameworks", "sdks")
         for path in (ROOT / group).glob("*/pyproject.toml")
+        if include_project(path.parent.relative_to(ROOT).as_posix())
     )
     missing = [p for p in projects if not (p / PYTHON).is_file()]
     if missing:
@@ -77,18 +83,29 @@ def main() -> None:
 
     # 唯一的工作区成员是仓库自身。状态栏可从当前文件向上查找最近的 .venv。
     (ROOT / ".openidea").mkdir(exist_ok=True)
-    old_members = [".", *(p.relative_to(ROOT).as_posix() for p in projects)]
-    configure("workspace.json", workspace(["."]), previous=workspace(old_members))
     settings = '[languages.python]\ninterpreter = ""\n'
-    old_dependencies = "".join(f"{quote(str(p))} = [{quote(str(ROOT))}]\n" for p in projects)
-    configure(
-        "settings.toml",
-        settings,
-        previous=settings + "\n[projectStructure.memberDependencies]\n" + old_dependencies,
-    )
+
+    # 增加 v1 前生成的配置可能仍使用 preset，也可能已迁移到 sdk。
+    # 仅匹配完整的旧输出，避免覆盖用户手改或有意删除的入口。
+    versions = [projects]
+    old_runs = []
+    if ROOT / V1_PROJECT in projects:
+        before_v1 = [p for p in projects if p != ROOT / V1_PROJECT]
+        versions.append(before_v1)
+        old_runs.append(run_configs(before_v1))
+    old_workspaces = []
+    old_settings = []
+    for group in versions:
+        old_workspaces.append(workspace([".", *(p.relative_to(ROOT).as_posix() for p in group)]))
+        dependencies = "".join(f"{quote(str(p))} = [{quote(str(ROOT))}]\n" for p in group)
+        old_settings.append(settings + "\n[projectStructure.memberDependencies]\n" + dependencies)
+        old_runs.append(run_configs(group, sdk_entry="preset"))
+
+    configure("workspace.json", workspace(["."]), previous=old_workspaces)
+    configure("settings.toml", settings, previous=old_settings)
 
     # OpenIDEA 合并加载 run.toml 和个人的 run.local.toml。原有个人入口保持不变。
-    configure("run.toml", run_configs(projects), previous=run_configs(projects, sdk_entry="preset"))
+    configure("run.toml", run_configs(projects), previous=old_runs)
 
 
 if __name__ == "__main__":

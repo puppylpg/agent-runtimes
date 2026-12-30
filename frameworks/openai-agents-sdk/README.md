@@ -1,6 +1,25 @@
-# OpenAI Agents SDK 订单助手
+# OpenAI Agents SDK v0 订单助手
 
 第三方包 [`openai-agents`](./pyproject.toml) 的导入名为 `agents`。在 [`sdk/`](./sdk/) 里，我们直接调用它的 `Runner.run()`。在 [`framework/`](./framework/) 里，我们用它的模型和工具组件自己写循环。再把手写循环封装成自己的订单 SDK [`custom_sdk/`](./custom_sdk/)，业务方就能像 [`demo/`](./demo/) 那样直接调用 `client.ask()`。
+
+## 先找出执行循环的代码
+
+这里锁定 [v0.26.1](https://github.com/openai/openai-agents-python/tree/v0.26.1)，[Python 源码按 MIT 发布](https://github.com/openai/openai-agents-python/blob/v0.26.1/LICENSE)。三个入口都在 Python 进程里使用 Chat Completions，无需启动 Codex。跟到第二次 DeepSeek 请求，就能看到两份结果由谁回填。
+
+```mermaid
+flowchart LR
+    F["framework.main"] --> L["应用 run_loop"]
+    D["demo.main"] --> C["自封装 client.ask"] --> L
+    S["sdk.main"] --> R["v0 Python Runner"]
+    L -->|get_response| M["DeepSeek Chat Completions"]
+    R --> M
+    L -->|应用按 call_id 配对| T["Python get_order"]
+    R -->|Runner 配对| T
+```
+
+对照 [v1 Alpha](../../sdks/openai-agents-sdk-v1/)，同名的 `openai-agents` 包提供了新入口 `openai_agents.Agent.run()`，其循环在应用进程内交给 Rust Codex Core。这里保留 v0 的 `agents` 包和三种用法，方便逐行比较。请分别同步两个项目的依赖。
+
+[Codex SDK](../../sdks/codex-sdk/) 通过 JSON-RPC 驱动开源的 Codex 子进程，[Claude Agent SDK](../../sdks/claude-sdk/) 通过逐行 JSON 驱动闭源的 Claude Code 核心。两者的 Python 封装层都可以读到源码，详见[开源范围和源码入口](../../docs/source-code.md)。
 
 ## 用同一个问题对照三种写法
 
@@ -57,7 +76,7 @@ async def query(question: str):
 uv run --locked python -m unittest discover -v
 ```
 
-按[根 README](../../README.md) 导出 DeepSeek 环境变量，去掉 `--check` 即可真实调用，按模型服务规则计费。默认问题和两笔虚构订单分别见[场景](../../shared/scenario.json)与[数据](../../shared/orders.json)。
+按[运行指南](../../docs/running.md#配置-deepseek)导出 DeepSeek 环境变量，去掉 `--check` 即可真实调用，按模型服务规则计费。默认问题和两笔虚构订单分别见[场景](../../shared/scenario.json)与[数据](../../shared/orders.json)。
 
 ```bash
 uv run --locked python -m framework.main

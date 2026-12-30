@@ -36,6 +36,22 @@ uv run --locked python -m demo.main --check
 
 ## 对照两套循环
 
+**在 AgentScope 里，调用一次模型和调用一次 Agent 返回的内容不同。** 手写版拿到 `ToolCallBlock` 时还要查订单、构造 `ToolResultBlock`。内置版等 `Agent.reply()` 返回后，调用方要从同一条消息里找出最后一次工具交互之后的回答。
+
+```mermaid
+flowchart TB
+    F["framework.main"] --> H["手写 run_loop()"]
+    D["demo.main"] -->|OrderAgentClient.ask| H
+    S["sdk.main"] --> A["内置 Agent.reply()"]
+    H <-->|读写 history| M["DeepSeekChatModel"]
+    A <-->|管理对话状态| M
+    M <-->|Chat Completions| L["DeepSeek"]
+    H <-->|按调用 ID 回填| T["Toolkit · get_order"]
+    A <-->|自动调度| T
+```
+
+两套循环和订单工具都在 Python 进程里执行。[Claude](../../sdks/claude-sdk/) 和 [Codex](../../sdks/codex-sdk/) 的 Python 客户端启动子进程来跑循环，[OpenAI Agents SDK v1](../../sdks/openai-agents-sdk-v1/) 则通过 `Agent.run()` 调用进程内的 Rust Codex Core。详见[开源范围和源码入口](../../docs/source-code.md)。
+
 两条路径共用 [`framework/components.py`](./framework/components.py) 里的 `DeepSeekChatModel` 和 `Toolkit`。`FunctionTool` 根据函数签名生成模型可用的参数说明，模型只需传 `orderId`。[共享查询函数](../../shared/orders.py) 负责校验订单号、读取[订单](../../shared/orders.json)和返回业务错误。
 
 在 [`framework/loop.py`](./framework/loop.py) 中给 `reply = await model(...)` 打断点，运行 `framework.main --check`。第二次停住时检查 `history`，就能看到上一轮的工具调用和结果。

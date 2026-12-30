@@ -19,8 +19,8 @@ PROVIDER = "deepseek_demo"
 
 def thread_config() -> dict:
     """注册一个 stdio MCP 服务。Codex 会按需启动子进程、发现工具并转发调用。"""
-    # 在当前虚拟环境中按模块名启动订单服务。即使工作目录换成临时目录，
-    # 解释器仍能找到 uv 安装的共享包和当前项目锁定的 FastMCP。
+    # 本函数只生成配置。收到 thread/start 后，Codex 作为 MCP 客户端启动订单服务。
+    # sys.executable 指向当前虚拟环境，切换到临时目录后仍能找到共享包和 FastMCP。
     orders = {
         "command": sys.executable,
         "args": ["-m", "shared.order_mcp"],
@@ -39,6 +39,7 @@ def runtime_config(
     # 这里的 provider 是本次运行的配置名，模型 ID 另由 DEEPSEEK_MODEL 指定。
     prefix = f"model_providers.{PROVIDER}"
     return CodexConfig(
+        # 默认使用 openai-codex-cli-bin 安装的配套程序。传路径即可复用本机 CLI。
         codex_bin=codex_bin,
         cwd=cwd,
         # SDK 合并子进程环境。单独指定 CODEX_HOME，避免加载个人的指令和 MCP 服务，
@@ -50,8 +51,8 @@ def runtime_config(
             f'model={json.dumps(model, ensure_ascii=False)}',
             f'{prefix}.name="DeepSeek"',
             f'{prefix}.base_url={json.dumps(base_url, ensure_ascii=False)}',
-            # Codex 使用 Responses 协议，客户端会在根地址后追加 /responses。
-            # 关闭 WebSocket，让这次对话通过 HTTP 流接收模型事件。
+            # 这里配置的是 Codex 到 DeepSeek 的 HTTP 流，Codex 会追加 /responses。
+            # Python 应用到 Codex 的请求走本机 stdio，使用另一套 JSON-RPC 协议。
             f'{prefix}.wire_api="responses"',
             f'{prefix}.env_key="DEEPSEEK_API_KEY"',
             f'{prefix}.requires_openai_auth=false',
@@ -81,6 +82,7 @@ def thread_options(cwd: str, model: str) -> dict:
         "model": model,
         "model_provider": PROVIDER,
         "developer_instructions": SCENARIO["systemPrompt"],
+        # 沙箱策略限制 Codex 执行本地命令时的权限。MCP 工具列表由 thread_config 选择。
         "sandbox": Sandbox.read_only,
         "approval_mode": ApprovalMode.deny_all,
         "ephemeral": True,
@@ -97,15 +99,32 @@ async def run_order_agent(prompt: str, model: str, base_url: str, codex_bin: str
     ):
         codex = AsyncCodex(runtime_config(directory, home, model, base_url, codex_bin))
         try:
-            # 将启动也放入 try，保证 __aenter__ 初始化被取消时仍执行清理。
+            # SDK 在 __aenter__ 中启动 codex app-server --listen stdio:// 并完成握手。
+            # 将启动也放入 try，保证初始化被取消时仍执行清理。
             await codex.__aenter__()
+            # 不用 MCP 怎么查同样两笔订单？支持 with_tools 的上游 Python SDK 可以用
+            # 下面这段替换创建 thread 和 turn 的两行。本项目锁定的 0.172.0 没有这个方法。
+            # 保留上面的 DeepSeek 配置和默认问题（DEMO-1001、DEMO-1002），只移除订单 MCP 服务。
+            #
+            # from shared.orders import get_order
+            # options = thread_options(directory, model)
+            # del options["config"]["mcp_servers"]
+            # bound = codex.with_tools(tools=[get_order])
+            # thread = await bound.thread_start(**options)
+            # turn = await thread.turn(prompt)
+            #
+            # app-server 通过 item/tool/call 请求 SDK 在当前 Python 进程执行 get_order。
+            # 下方仍可读取最终回答。若要展示工具进度，事件类型改看 dynamicToolCall。
+
+            # 当前示例用 MCP。thread/start 创建临时会话，向 Codex 传入订单服务的启动命令和工具列表。
             thread = await codex.thread_start(**thread_options(directory, model))
-            # 一次 turn 从用户提问持续到最终回答，期间 Codex 可以多次请求模型和查询订单。
+            # turn/start 只提交一次问题。子进程里的 codex-core 可以多次请求 DeepSeek，
+            # 每次按模型的要求调用 get_order，按调用 ID 把查询结果交给下一次模型请求。
             turn = await thread.turn(prompt)
             final_response = ""
             completed = False
-            # 一个 turn 包含多个 item，例如工具调用和助手消息。只观察开始与完成事件，
-            # 避免把增量文本重复输出，也无需在这里手动执行模型选中的工具。
+            # 这个循环消费 App Server 的通知。收到 mcpToolCall 时只展示进度和结果，
+            # 再调用一次订单函数会重复执行。只处理完整消息也避免重复打印增量文本。
             async for event in turn.stream():
                 if event.method not in {"item/started", "item/completed", "turn/completed"}:
                     continue

@@ -26,5 +26,6 @@ executionEnvironments = [
     { root = "sdks/claude-sdk", extraPaths = ["sdks/claude-sdk/.venv/lib/python*/site-packages", "sdks/claude-sdk/.venv/Lib/site-packages", "."] },
     { root = "sdks/codex-sdk", extraPaths = ["sdks/codex-sdk/.venv/lib/python*/site-packages", "sdks/codex-sdk/.venv/Lib/site-packages", "."] },
     { root = "sdks/deepseek-harness-sdk", extraPaths = ["sdks/deepseek-harness-sdk/.venv/lib/python*/site-packages", "sdks/deepseek-harness-sdk/.venv/Lib/site-packages", "."] },
+    { root = "sdks/openai-agents-sdk-v1", extraPaths = ["sdks/openai-agents-sdk-v1/.venv/lib/python*/site-packages", "sdks/openai-agents-sdk-v1/.venv/Lib/site-packages", "."] },
     { root = "." },
 ]

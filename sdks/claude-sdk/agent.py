@@ -46,6 +46,7 @@ def create_agent_options(*, api_key: str, model: str, base_url: str, config_dir:
             "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD": "0",
         },
         system_prompt=SCENARIO["systemPrompt"],
+        # SDK 只把服务名、类型等配置传给子进程，MCP 服务实例保留在当前 Python 进程。
         mcp_servers={"orders": create_order_server()},
         # 先注册服务，再单独设置可用工具和调用权限。Claude Code 按
         # mcp__服务名__工具名 区分不同 MCP 服务里可能出现的同名工具。
@@ -78,8 +79,10 @@ async def run_order_agent(
     # 再清理目录，超时取消和异常也沿同一条路径退出。
     with TemporaryDirectory(prefix="order-claude-") as config_dir:
         options = create_agent_options(api_key=api_key, model=model, base_url=base_url, config_dir=config_dir)
+        # 进入 async with 时 SDK 才启动 claude。子进程用自己的 stdin、stdout 与 SDK
+        # 双向交换逐行 JSON，后续向 DeepSeek 发起的每次模型请求都由子进程负责。
         async with ClaudeSDKClient(options=options) as client:
-            # query 只提交问题，receive_response 持续接收本轮的助手消息、工具结果和结束消息。
+            # query 只提交一次问题。SDK 在后台分发 MCP 请求，应用在这里读取可见消息。
             await client.query(prompt)
             async for message in client.receive_response():
                 if on_message is not None:

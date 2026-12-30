@@ -30,6 +30,23 @@ uv run --locked python -m demo.main --check
 
 ### 对照手写循环和内置 Runner
 
+**两种写法里都能看到循环，循环处理的对象不同。** 手写版每轮调用一次模型，把查询结果追加到 `request.contents`。内置版的 `async for` 每次读一个事件。一次模型回复就可能产生多次工具调用，不能按事件数统计模型请求数。
+
+```mermaid
+flowchart TB
+    F["framework.main"] --> H["手写 run_order_agent"]
+    D["demo.main"] -->|OrderAgentClient.ask| H
+    S["sdk.main"] -->|提交问题| R["Runner.run_async"]
+    R -->|返回事件流| S
+    H <-->|LlmRequest| M["OpenAILlm"]
+    R <-->|Agent 管理消息| M
+    M <-->|Chat Completions| L["DeepSeek"]
+    H <-->|构造 FunctionResponse| T["FunctionTool · get_order"]
+    R <-->|ADK 执行工具| T
+```
+
+ADK 的 `Runner` 在 Python 进程里产生事件，[Claude](../../sdks/claude-sdk/) 和 [Codex](../../sdks/codex-sdk/) 示例则从 SDK 启动的子进程接收事件。[OpenAI Agents SDK v1](../../sdks/openai-agents-sdk-v1/) 的 `Agent.run()` 在进程内调用 Rust Codex Core，详见[开源范围和源码入口](../../docs/source-code.md)。
+
 在 [framework/loop.py](./framework/loop.py) 的 `run_order_agent` 里，可以按下面的顺序打断点。
 
 1. `request.append_tools` 根据 `FunctionTool(get_order)` 生成工具说明，并把工具放进调度表。

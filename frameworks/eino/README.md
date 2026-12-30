@@ -13,11 +13,21 @@
 | [custom_sdk/](./custom_sdk/) | [customsdk.Client.Run](./custom_sdk/client.go) | 将手写循环包装成订单查询 SDK，管理数据、执行时限和返回结果。这个目录是可导入的 Go 包。 |
 | [demo/](./demo/) | [ask](./demo/app/app.go) | 通过 `customsdk.New` 和 `client.Run` 发起业务请求，展示订单查询记录和答案。 |
 
-```text
-go run ./framework → loop.Run（手写）
-go run ./sdk       → ADK Runner → ChatModelAgent（内置）
-go run ./demo      → customsdk.Client.Run → loop.Run（手写）
+**看 Go 代码时，可以从两处 `for` 看出谁在控制下一轮。** 手写版在循环里调用 `Generate`，再用 `ToolMessage` 把查询结果加进历史。内置版的 `for` 只调用 `events.Next()` 读取事件，下一次模型请求由 Eino ADK 的 `ChatModelAgent` 发起。
+
+```mermaid
+flowchart TB
+    F["go run ./framework"] --> H["手写 loop.Run"]
+    D["go run ./demo"] -->|customsdk.Client.Run| H
+    S["go run ./sdk"] -->|Runner.Query| A["内置 ChatModelAgent"]
+    H <-->|Generate| M["DeepSeek 适配器"]
+    A <-->|模型生成| M
+    M <-->|Chat Completions| L["DeepSeek"]
+    H <-->|InvokableRun| T["Go 工具 get_order"]
+    A <-->|ToolsNode| T
 ```
+
+Eino 的循环和工具都在 Go 进程里执行。[Claude](../../sdks/claude-sdk/) 和 [Codex](../../sdks/codex-sdk/) 的 Python SDK 分别启动 `claude` 和 `codex app-server` 子进程，[OpenAI Agents SDK v1](../../sdks/openai-agents-sdk-v1/) 则用 `Agent.run()` 调用 Python 进程内的 Rust Codex Core。详见[开源范围和源码入口](../../docs/source-code.md)。
 
 三个入口共享[模型适配器](./internal/deepseek/model.go)、[订单工具](./internal/orderdemo/tool.go)、[订单数据](../../shared/orders.json)和[提示词](../../shared/scenario.json)。默认问题要求查询 DEMO-1001 和 DEMO-1002，说明商品、状态、各笔金额和合计 **428 元**。
 

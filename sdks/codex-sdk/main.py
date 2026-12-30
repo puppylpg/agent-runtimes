@@ -55,6 +55,7 @@ async def check_mcp(server: dict, cwd: str) -> int:
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
+    # 离线检查由这里的 ClientSession 代替 Codex，直接通过 stdio 连接订单服务。
     # 两层上下文确保先结束 MCP 会话，再回收负责传输的管道和子进程。
     params = StdioServerParameters(command=server["command"], args=server["args"], cwd=cwd)
     async with stdio_client(params) as (read, write):
@@ -92,7 +93,8 @@ def main() -> None:
     from agent import run_with_timeout
 
     prompt = " ".join(args.prompt).strip() or SCENARIO["defaultPrompt"]
-    # 默认由 SDK 定位配套的 Codex 可执行文件，需要测试其他版本时才指定 CODEX_BIN。
+    # CODEX_BIN 是这个示例提供的开关，程序把它转交给 CodexConfig.codex_bin。
+    # 留空则使用 SDK 固定的版本，无需提前在终端启动 codex。
     codex_bin = os.environ.get("CODEX_BIN", "").strip() or None
     print(f"[用户] {prompt}\n[Codex / DeepSeek] model={deepseek.model}\n")
     try:
