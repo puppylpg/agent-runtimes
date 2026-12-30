@@ -1,9 +1,9 @@
 """从原始组件开始，逐轮执行模型和工具。"""
 
-from cli import launch, print_lookup
+from shared.openai_agents_v0.cli import launch, print_lookup
 from shared.deepseek_config import load_deepseek
+from shared.openai_agents_v0.components import DeepSeekClient, create_model, order_tool
 
-from .components import DeepSeekClient, create_model, order_tool
 from .loop import run_loop
 
 

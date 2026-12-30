@@ -13,8 +13,7 @@ from agentscope.state import AgentState
 from agentscope.tool import Toolkit, ToolResponse
 
 from shared.orders import SHARED_DIR, load_scenario
-
-from .components import LoopError, ToolEvent, build_toolkit
+from shared.agentscope.components import LoopError, ToolEvent, build_toolkit
 
 
 async def invoke(toolkit: Toolkit, call: ToolCallBlock, state: AgentState) -> ToolResultBlock:

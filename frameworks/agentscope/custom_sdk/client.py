@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Callable
 
-from framework.components import LoopError, create_model
+from shared.agentscope.components import LoopError, create_model
 from framework.loop import run_loop
 
 from .models import OrderAgentConfig, OrderAgentError, OrderRequest, OrderResult, ToolEvent

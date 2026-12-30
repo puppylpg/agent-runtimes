@@ -12,9 +12,9 @@ from agent import run_order_agent
 def main() -> None:
     parser = argparse.ArgumentParser(description="DeepSeek Harness SDK 订单助手（Python）")
     parser.add_argument("prompt", nargs="*", help="订单问题，默认查询两笔订单并合计")
-    parser.add_argument("--check", action="store_true", help="用本机模拟模型检查 Harness 与 MCP 工具，无需 Key")
+    parser.add_argument("--mock_llm", action="store_true", help="模拟模型回复，实际运行 Harness 和 MCP 工具，无需 API Key")
     args = parser.parse_args()
-    if args.check:
+    if args.mock_llm:
         # 这个分支自带临时端点和虚构凭据，仍会启动真实的 dsh 与订单工具进程。
         from checks import check_agent
 

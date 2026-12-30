@@ -1,4 +1,4 @@
-"""运行 uv run main.py 提交问题，运行 uv run main.py --check 验证配置与工具。"""
+"""运行 uv run main.py 提交问题，运行 uv run main.py --mock_llm 验证配置与工具。"""
 
 import argparse
 import asyncio
@@ -81,13 +81,13 @@ async def check_mcp(server: dict, cwd: str) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Codex Python SDK + DeepSeek Responses 订单查询 Agent")
     parser.add_argument("prompt", nargs="*", help="自定义问题；默认查询两笔演示订单")
-    parser.add_argument("--check", action="store_true", help="本地 SDK/MCP 检查，不启动 Codex 或调用模型")
+    parser.add_argument("--mock_llm", action="store_true", help="仅验证配置和本地 MCP 工具，跳过 Codex 和模型调用，无需 API Key")
     args = parser.parse_args()
-    if args.check:
+    if args.mock_llm:
         asyncio.run(check())
         return
 
-    # --check 已在上面返回，只有实际调用才需要从环境中取出 DeepSeek 配置。
+    # --mock_llm 已在上面返回，只有实际调用才需要从环境中取出 DeepSeek 配置。
     deepseek = load_deepseek()
 
     from agent import run_with_timeout

@@ -11,7 +11,7 @@ from shared.orders import SCENARIO
 
 class OrderAgentTests(unittest.IsolatedAsyncioTestCase):
     async def test_two_model_steps_then_answer(self):
-        # --check 在一个回复中发出两次调用，这里测试模型分开请求两笔订单。
+        # --mock_llm 在一个回复中发出两次调用，这里测试模型分开请求两笔订单。
         with offline_model() as (model, config):
             model.call("get_order", {"orderId": "DEMO-1002"}, call_id="mouse")
             model.call("get_order", {"orderId": "DEMO-1001"}, call_id="keyboard")

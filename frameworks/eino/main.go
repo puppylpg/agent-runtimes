@@ -1,11 +1,11 @@
-// 保留 go run . 的原生 ADK 入口。新示例从 go run ./sdk 开始。
+// 兼容旧命令 go run .，复用 sdks/eino 里的 ADK 示例。
 package main
 
 import (
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/direct"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/sdk/agent"
+	"github.com/puppylpg/agent-runtimes/sdks/eino/agent"
+	"github.com/puppylpg/agent-runtimes/shared/eino/direct"
 )
 
 func main() {
-	direct.Main("sdk", agent.Run)
+	direct.Main("frameworks/eino", ".", agent.Run)
 }

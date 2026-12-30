@@ -3,8 +3,7 @@
 import json
 
 from shared.deepseek_config import load_deepseek
-
-from cli import run_cli
+from shared.google_adk.cli import run_cli
 
 
 def show_order(name: str, arguments: dict, result: dict) -> None:
@@ -14,7 +13,7 @@ def show_order(name: str, arguments: dict, result: dict) -> None:
 
 async def ask(prompt: str) -> None:
     from .loop import run_order_agent
-    from .model import DeepSeekClient
+    from shared.google_adk.model import DeepSeekClient
 
     config = load_deepseek()
     print(f"[用户] {prompt}\n[Agent 已启动] model={config.model}")

@@ -5,12 +5,13 @@ import os
 from pathlib import Path
 
 if __package__:
-    from .project_support import V1_PROJECT, include_project
+    from .project_support import PI_PROJECT, V1_PROJECT, include_project, python_projects
 else:
-    from project_support import V1_PROJECT, include_project
+    from project_support import PI_PROJECT, V1_PROJECT, include_project, python_projects
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = Path(".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
+MOVED_SDKS = {"sdks/agentscope", "sdks/google-adk", "sdks/openai-agents-sdk-v0"}
 
 
 def quote(value: str) -> str:
@@ -55,10 +56,11 @@ params = {{ command = {python}, interpreter = {python}, mode = "{mode}", {mode} 
 """
 
 
-def run_configs(projects: list[Path], *, sdk_entry: str = "sdk") -> str:
+def run_configs(projects: list[Path], *, legacy_entry: str = "") -> str:
     configs = []
+    framework_entries = ("framework", legacy_entry, "demo") if legacy_entry else ("framework", "demo")
     for project in projects:
-        entries = ("framework", sdk_entry, "demo") if project.parent.name == "frameworks" else ("main",)
+        entries = framework_entries if project.parent.name == "frameworks" else ("main",)
         configs.extend(run_config(project, entry) for entry in entries)
     return "\n".join(configs)
 
@@ -69,12 +71,7 @@ def workspace(members: list[str]) -> str:
 
 
 def main() -> None:
-    projects = sorted(
-        path.parent
-        for group in ("frameworks", "sdks")
-        for path in (ROOT / group).glob("*/pyproject.toml")
-        if include_project(path.parent.relative_to(ROOT).as_posix())
-    )
+    projects = [p for p in python_projects(ROOT) if include_project(p.relative_to(ROOT).as_posix())]
     missing = [p for p in projects if not (p / PYTHON).is_file()]
     if missing:
         for project in missing:
@@ -85,21 +82,24 @@ def main() -> None:
     (ROOT / ".openidea").mkdir(exist_ok=True)
     settings = '[languages.python]\ninterpreter = ""\n'
 
-    # 增加 v1 前生成的配置可能仍使用 preset，也可能已迁移到 sdk。
-    # 仅匹配完整的旧输出，避免覆盖用户手改或有意删除的入口。
+    # SDK 迁移前，框架的第三个入口是 sdk.main，更早的配置使用 preset.main。
+    # 保留 Pi 和 v1 加入之前的完整输出作为匹配模板，避免覆盖用户手改的配置。
     versions = [projects]
     old_runs = []
-    if ROOT / V1_PROJECT in projects:
-        before_v1 = [p for p in projects if p != ROOT / V1_PROJECT]
-        versions.append(before_v1)
-        old_runs.append(run_configs(before_v1))
+    for addition in (ROOT / PI_PROJECT, ROOT / V1_PROJECT):
+        if addition in versions[-1]:
+            previous = [p for p in versions[-1] if p != addition]
+            versions.append(previous)
+            old_runs.append(run_configs(previous))
     old_workspaces = []
     old_settings = []
     for group in versions:
-        old_workspaces.append(workspace([".", *(p.relative_to(ROOT).as_posix() for p in group)]))
-        dependencies = "".join(f"{quote(str(p))} = [{quote(str(ROOT))}]\n" for p in group)
+        previous = [p for p in group if p.relative_to(ROOT).as_posix() not in MOVED_SDKS]
+        old_workspaces.append(workspace([".", *(p.relative_to(ROOT).as_posix() for p in previous)]))
+        dependencies = "".join(f"{quote(str(p))} = [{quote(str(ROOT))}]\n" for p in previous)
         old_settings.append(settings + "\n[projectStructure.memberDependencies]\n" + dependencies)
-        old_runs.append(run_configs(group, sdk_entry="preset"))
+        for entry in ("sdk", "preset"):
+            old_runs.append(run_configs(previous, legacy_entry=entry))
 
     configure("workspace.json", workspace(["."]), previous=old_workspaces)
     configure("settings.toml", settings, previous=old_settings)

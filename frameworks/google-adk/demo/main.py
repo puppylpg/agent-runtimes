@@ -2,7 +2,8 @@
 
 import json
 
-from cli import run_cli
+from shared.google_adk.cli import run_cli
+
 from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest, OrderResult
 
 

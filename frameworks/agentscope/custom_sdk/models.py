@@ -8,8 +8,7 @@ from urllib.parse import urlparse
 
 from shared.deepseek_config import DEFAULT_BASE_URL, DEFAULT_MODEL, DeepSeekConfig, load_deepseek
 from shared.orders import SHARED_DIR
-
-from framework.components import ToolEvent
+from shared.agentscope.components import ToolEvent
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,6 @@
-"""Codex 与 DeepSeek Harness 共用的 stdio MCP 服务。
+"""Codex、DeepSeek Harness 和 Pi 共用的 stdio MCP 服务。
 
-两个运行时各自在自己的 Python 环境里启动 python -m shared.order_mcp。
+各运行时用对应示例的 Python 解释器启动 python -m shared.order_mcp。
 标准输出承载协议消息，调试日志应写到标准错误。
 """
 

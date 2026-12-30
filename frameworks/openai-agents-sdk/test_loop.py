@@ -8,7 +8,7 @@ from agents.testing import ScriptedModel, assistant_message, function_call
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletion
 
-from framework.components import DeepSeekClient, create_model, order_tool
+from shared.openai_agents_v0.components import DeepSeekClient, create_model, order_tool
 from framework.loop import run_loop
 from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderAgentError, OrderRequest
 

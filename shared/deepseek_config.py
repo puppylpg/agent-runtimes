@@ -1,7 +1,7 @@
 """各 Python 示例共用同一组模型参数。
 
 在入口处读一次配置，再把需要的字段传给各 SDK。这样模型客户端无须了解 zsh，
-本地检查也可以传入虚构配置。Go 入口的对应实现见 frameworks/eino/internal/deepseek。
+本地检查也可以传入虚构配置。Go 入口的对应实现见 shared/eino/deepseek。
 """
 
 from collections.abc import Mapping
@@ -41,7 +41,7 @@ def load_deepseek(env: Mapping[str, str] | None = None) -> DeepSeekConfig:
     values = os.environ if env is None else env
     key = values.get("DEEPSEEK_API_KEY", "").strip()
     if not key:
-        raise ValueError("未设置 DEEPSEEK_API_KEY。请先在启动程序的终端 export，或使用 --check。")
+        raise ValueError("未设置 DEEPSEEK_API_KEY。请先在启动程序的终端 export，或使用 --mock_llm。")
     model = values.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_MODEL
     base = (values.get("DEEPSEEK_BASE_URL", "").strip() or DEFAULT_BASE_URL).rstrip("/")
     url = urlsplit(base)

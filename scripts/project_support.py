@@ -1,9 +1,20 @@
 """检查与调试共用的 Python 示例平台限制。"""
 
+from pathlib import Path
 import platform
 import sys
 
 V1_PROJECT = "sdks/openai-agents-sdk-v1"
+PI_PROJECT = "sdks/pi-rpc"
+
+
+def python_projects(root: Path) -> list[Path]:
+    """按相同顺序为离线检查和 IDE 找到各自有 uv 环境的项目。"""
+    return sorted(
+        path.parent
+        for group in ("frameworks", "sdks")
+        for path in (root / group).glob("*/pyproject.toml")
+    )
 
 
 def supports_v1() -> bool:

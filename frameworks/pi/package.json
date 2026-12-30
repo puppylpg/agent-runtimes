@@ -1,0 +1,21 @@
+{
+  "name": "pi-framework-order-demo",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "framework": "node framework/main.ts",
+    "demo": "node demo/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.12.0",
+    "@earendil-works/pi-ai": "1.12.0",
+    "@earendil-works/pi-schema": "1.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.0",
+    "typescript": "5.9.3"
+  }
+}

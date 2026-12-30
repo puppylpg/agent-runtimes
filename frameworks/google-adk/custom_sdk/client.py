@@ -1,7 +1,7 @@
 """封装手写 ADK 循环，负责连接的创建和释放，按请求收集工具结果。"""
 
 from framework.loop import CallLimitExceeded, run_order_agent
-from framework.model import DeepSeekClient
+from shared.google_adk.model import DeepSeekClient
 
 from .models import OrderAgentConfig, OrderAgentError, OrderRequest, OrderResult, ToolCall
 

@@ -1,6 +1,7 @@
 """业务调用方使用订单接口，不需要认识模型适配器、工具格式和消息历史。"""
 
-from cli import launch, print_lookup
+from shared.openai_agents_v0.cli import launch, print_lookup
+
 from custom_sdk import OrderAgentClient, OrderAgentConfig, OrderRequest
 
 

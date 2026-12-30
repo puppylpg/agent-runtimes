@@ -17,7 +17,7 @@ class OpenIDEASetupTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / "agent runtimes"
         self.ide = self.root / ".openidea"
-        self.projects = ["frameworks/agentscope", "sdks/claude-sdk"]
+        self.projects = ["frameworks/agentscope", "sdks/agentscope", "sdks/claude-sdk"]
         for folder in self.projects:
             self.make_project(folder)
 
@@ -37,13 +37,15 @@ class OpenIDEASetupTests(unittest.TestCase):
         self.assertEqual(workspace["projects"], ["."])
         runs = (self.ide / "run.toml").read_text().split("[[configurations]]")[1:]
         self.assertEqual(len(runs), 4)
-        for mode in ("framework", "sdk", "demo"):
+        for mode in ("framework", "demo"):
             entries = [run for run in runs if f'name = "agentscope / {mode}"' in run]
             self.assertEqual(len(entries), 1)
             entry = entries[0]
             self.assertIn(f'args = ["-m", "{mode}.main"]', entry)
             self.assertIn(f'module = "{mode}.main"', entry)
-        for folder, count in zip(self.projects, [3, 1]):
+        self.assertNotIn("sdk.main", "".join(runs))
+        self.assertIn('name = "agentscope / main"', "".join(runs))
+        for folder, count in zip(self.projects, [2, 1, 1]):
             selected = [entry for entry in runs if f'cwd = "{folder}"' in entry]
             self.assertEqual(len(selected), count)
             python = json.dumps(str(self.root / folder / setup_openidea.PYTHON), ensure_ascii=False)
@@ -51,18 +53,29 @@ class OpenIDEASetupTests(unittest.TestCase):
                 self.assertIn(f"command = {python}", entry)
             self.assertFalse((self.root / folder / ".openidea").exists())
 
-    def test_upgrade_generated_preset_entry(self):
+    def test_upgrade_moves_native_sdk_to_separate_project(self):
+        self.make_project("frameworks/google-adk")
+        self.make_project("frameworks/openai-agents-sdk")
+        self.make_project("sdks/google-adk")
+        self.make_project("sdks/openai-agents-sdk-v0")
         self.configure()
         runs = self.ide / "run.toml"
         current = runs.read_text()
-        previous = (
-            current.replace("user:agentscope-sdk", "user:agentscope-preset")
-            .replace("agentscope / sdk", "agentscope / preset")
-            .replace("sdk.main", "preset.main")
-        )
-        _ = runs.write_text(previous)
-        self.configure()
-        self.assertEqual(runs.read_text(), current)
+        frameworks = sorted((self.root / "frameworks").iterdir())
+        for legacy in ("sdk", "preset"):
+            with self.subTest(legacy=legacy), patch.object(setup_openidea, "ROOT", self.root):
+                old = [
+                    setup_openidea.run_config(project, entry)
+                    for project in frameworks for entry in ("framework", legacy, "demo")
+                ]
+                old.append(setup_openidea.run_config(self.root / "sdks/claude-sdk", "main"))
+                runs.write_text("\n".join(old))
+                self.configure()
+                self.assertEqual(runs.read_text(), current)
+        for folder in ("sdks/agentscope", "sdks/google-adk", "sdks/openai-agents-sdk-v0"):
+            self.assertIn(f'cwd = "{folder}"', current)
+            python = self.root / folder / setup_openidea.PYTHON
+            self.assertIn(f"interpreter = {setup_openidea.quote(str(python))}", current)
 
     def test_upgrade_adds_v1_with_its_own_interpreter(self):
         self.make_project("frameworks/openai-agents-sdk")
@@ -84,6 +97,29 @@ class OpenIDEASetupTests(unittest.TestCase):
         python = self.root / project_support.V1_PROJECT / setup_openidea.PYTHON
         self.assertIn(f"interpreter = {setup_openidea.quote(str(python))}", new_entry)
 
+    def test_upgrade_adds_pi_with_or_without_v1(self):
+        self.make_project(project_support.V1_PROJECT)
+        runs = self.ide / "run.toml"
+        with patch.object(project_support, "supports_v1", return_value=False):
+            self.configure()
+            before_v1 = runs.read_text()
+        with patch.object(project_support, "supports_v1", return_value=True):
+            self.configure()
+            before_pi = runs.read_text()
+        self.make_project(project_support.PI_PROJECT)
+        for supported, previous in ((True, before_pi), (True, before_v1), (False, before_v1)):
+            with self.subTest(supported=supported, previous=previous), patch.object(
+                project_support, "supports_v1", return_value=supported
+            ):
+                runs.write_text(previous)
+                self.configure()
+                current = runs.read_text()
+                self.assertTrue(current.startswith(before_pi if supported else before_v1))
+                self.assertEqual(current.count('name = "pi-rpc / main"'), 1)
+                self.assertIn('cwd = "sdks/pi-rpc"', current)
+                python = self.root / project_support.PI_PROJECT / setup_openidea.PYTHON
+                self.assertIn(f"interpreter = {setup_openidea.quote(str(python))}", current)
+
     def test_unsupported_v1_does_not_require_an_environment(self):
         project = self.root / project_support.V1_PROJECT
         project.mkdir()
@@ -99,7 +135,7 @@ class OpenIDEASetupTests(unittest.TestCase):
         workspace = self.ide / "workspace.json"
         settings = self.ide / "settings.toml"
         private = self.ide / "run.local.toml"
-        old = {"version": 1, "name": self.root.name, "projects": [".", *self.projects]}
+        old = {"version": 1, "name": self.root.name, "projects": [".", "frameworks/agentscope", "sdks/claude-sdk"]}
         workspace.write_text(json.dumps(old, indent=2) + "\n")
         settings.write_text('[editor]\ntabSize = 4\n')
         private.write_text('# personal\n')

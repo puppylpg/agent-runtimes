@@ -5,7 +5,7 @@ description = "Agent SDK 示例共用的订单查询、场景和 DeepSeek 配置
 requires-python = ">=3.11"
 
 [project.optional-dependencies]
-# 只有用 stdio 服务的两个示例需要 FastMCP v1。Claude 由自己的 SDK 注册进程内工具。
+# Codex、DeepSeek Harness 和 Pi 共用 FastMCP v1 服务。Claude 由自己的 SDK 注册进程内工具。
 mcp = ["mcp==1.30.0"]
 
 [build-system]
@@ -17,15 +17,23 @@ module-root = ""
 module-name = "shared"
 
 # 整个仓库共用一棵项目树。分析每个示例时，优先查找它自己的 uv 环境，
-# 避免同名的 framework、sdk、custom_sdk 包以及不同版本的 openai 相互干扰。
+# 避免同名的 framework、custom_sdk 包以及不同版本的 openai 相互干扰。
 [tool.basedpyright]
 executionEnvironments = [
     { root = "frameworks/agentscope", extraPaths = ["frameworks/agentscope/.venv/lib/python*/site-packages", "frameworks/agentscope/.venv/Lib/site-packages", "."] },
     { root = "frameworks/google-adk", extraPaths = ["frameworks/google-adk/.venv/lib/python*/site-packages", "frameworks/google-adk/.venv/Lib/site-packages", "."] },
     { root = "frameworks/openai-agents-sdk", extraPaths = ["frameworks/openai-agents-sdk/.venv/lib/python*/site-packages", "frameworks/openai-agents-sdk/.venv/Lib/site-packages", "."] },
+    { root = "sdks/agentscope", extraPaths = ["sdks/agentscope/.venv/lib/python*/site-packages", "sdks/agentscope/.venv/Lib/site-packages", "."] },
     { root = "sdks/claude-sdk", extraPaths = ["sdks/claude-sdk/.venv/lib/python*/site-packages", "sdks/claude-sdk/.venv/Lib/site-packages", "."] },
     { root = "sdks/codex-sdk", extraPaths = ["sdks/codex-sdk/.venv/lib/python*/site-packages", "sdks/codex-sdk/.venv/Lib/site-packages", "."] },
     { root = "sdks/deepseek-harness-sdk", extraPaths = ["sdks/deepseek-harness-sdk/.venv/lib/python*/site-packages", "sdks/deepseek-harness-sdk/.venv/Lib/site-packages", "."] },
+    { root = "sdks/google-adk", extraPaths = ["sdks/google-adk/.venv/lib/python*/site-packages", "sdks/google-adk/.venv/Lib/site-packages", "."] },
+    { root = "sdks/openai-agents-sdk-v0", extraPaths = ["sdks/openai-agents-sdk-v0/.venv/lib/python*/site-packages", "sdks/openai-agents-sdk-v0/.venv/Lib/site-packages", "."] },
     { root = "sdks/openai-agents-sdk-v1", extraPaths = ["sdks/openai-agents-sdk-v1/.venv/lib/python*/site-packages", "sdks/openai-agents-sdk-v1/.venv/Lib/site-packages", "."] },
+    { root = "sdks/pi-rpc", extraPaths = ["sdks/pi-rpc/.venv/lib/python*/site-packages", "sdks/pi-rpc/.venv/Lib/site-packages", "."] },
+    # 手写循环和原生 SDK 共用的适配器按各自的 SDK 版本分析。
+    { root = "shared/agentscope", extraPaths = ["sdks/agentscope/.venv/lib/python*/site-packages", "sdks/agentscope/.venv/Lib/site-packages", "."] },
+    { root = "shared/google_adk", extraPaths = ["sdks/google-adk/.venv/lib/python*/site-packages", "sdks/google-adk/.venv/Lib/site-packages", "."] },
+    { root = "shared/openai_agents_v0", extraPaths = ["sdks/openai-agents-sdk-v0/.venv/lib/python*/site-packages", "sdks/openai-agents-sdk-v0/.venv/Lib/site-packages", "."] },
     { root = "." },
 ]

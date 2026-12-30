@@ -1,0 +1,10 @@
+{
+  "name": "pi-rpc-order-demo",
+  "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.12.0"
+  }
+}

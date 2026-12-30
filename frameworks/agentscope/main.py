@@ -1,7 +1,10 @@
-"""兼容旧脚本和 IDE 配置，等价于 python -m sdk.main。"""
+"""保留旧命令 python main.py，SDK 实现在 sdks/agentscope/。"""
 
-from cli import launch
-from sdk.main import main
+import os
+from pathlib import Path
+import sys
+
 
 if __name__ == "__main__":
-    launch(main)
+    entry = Path(__file__).resolve().parents[2] / "sdks" / "agentscope" / "main.py"
+    os.execv(sys.executable, [sys.executable, str(entry), *sys.argv[1:]])

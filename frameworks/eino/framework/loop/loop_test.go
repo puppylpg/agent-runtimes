@@ -10,9 +10,9 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"github.com/puppylpg/agent-runtimes/frameworks/eino/framework/loop"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/check"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/deepseek"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
+	"github.com/puppylpg/agent-runtimes/shared/eino/check"
+	"github.com/puppylpg/agent-runtimes/shared/eino/deepseek"
+	"github.com/puppylpg/agent-runtimes/shared/eino/orderdemo"
 )
 
 // 第一轮模型发出四个调用。第二轮只有收到原始调用和四条正确配对的结果才会成功。

@@ -20,9 +20,9 @@ def show_lookup(order_id: str, order: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="OpenAI Agents SDK v1 + DeepSeek 订单助手")
     parser.add_argument("prompt", nargs="*", help="自定义问题，默认查询两笔订单")
-    parser.add_argument("--check", action="store_true", help="用本机模拟的 Responses 服务验证真实循环和工具")
+    parser.add_argument("--mock_llm", action="store_true", help="在本机模拟 Responses 服务，验证运行循环和工具，无需 API Key")
     args = parser.parse_args()
-    if args.check:
+    if args.mock_llm:
         from checks import check_agent
 
         asyncio.run(check_agent())

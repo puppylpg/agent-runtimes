@@ -11,11 +11,11 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"github.com/puppylpg/agent-runtimes/frameworks/eino/framework/loop"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/direct"
+	"github.com/puppylpg/agent-runtimes/shared/eino/direct"
 )
 
 func main() {
-	direct.Main("framework", run)
+	direct.Main("frameworks/eino", "./framework", run)
 }
 
 func run(ctx context.Context, chat model.ToolCallingChatModel, orderTool tool.InvokableTool,

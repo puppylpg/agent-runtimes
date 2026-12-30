@@ -1,4 +1,4 @@
-"""v1 只在官方提供兼容 wheel 的平台加入离线检查。"""
+"""离线检查覆盖每个入口，并在不支持原生 wheel 时跳过 v1。"""
 
 from contextlib import redirect_stdout
 from io import StringIO
@@ -52,8 +52,32 @@ class ProjectSupportTests(unittest.TestCase):
         others, output = self.check_commands(supported=False)
         v1 = all_projects.pop(project_support.V1_PROJECT)
         python = ["uv", "run", "--locked", "--no-sync", "python"]
-        self.assertIn([*python, "main.py", "--check"], v1)
+        self.assertIn([*python, "main.py", "--mock_llm"], v1)
         self.assertIn([*python, "-m", "unittest", "discover"], v1)
         self.assertIn(f"跳过 {project_support.V1_PROJECT}", output)
         self.assertIn("frameworks/openai-agents-sdk", others)
+        self.assertIn([*python, "main.py", "--mock_llm"], others[project_support.PI_PROJECT])
         self.assertEqual(others, all_projects)
+
+    def test_native_sdks_run_in_their_own_projects(self):
+        commands, _ = self.check_commands(supported=True)
+        python = ["uv", "run", "--locked", "--no-sync", "python"]
+        self.assertIn(["node", "--test", "test.ts"], commands["frameworks/pi"])
+        self.assertIn(["node", "main.ts", "--mock_llm"], commands["sdks/pi-embed-runtime"])
+        pairs = [
+            ("agentscope", "agentscope", python, "main.py", ["-m", "{}.main"]),
+            ("google-adk", "google-adk", python, "main.py", ["-m", "{}.main"]),
+            ("openai-agents-sdk", "openai-agents-sdk-v0", python, "main.py", ["-m", "{}.main"]),
+            ("pi", "pi-agent-core", ["node"], "main.ts", ["{}/main.ts"]),
+            ("eino", "eino", ["go", "run"], ".", ["./{}"]),
+        ]
+        for framework, sdk, launcher, entry, args in pairs:
+            with self.subTest(framework=framework):
+                self.assertIn([*launcher, entry, "--mock_llm"], commands[f"sdks/{sdk}"])
+                runs = [cmd for cmd in commands[f"frameworks/{framework}"] if "--mock_llm" in cmd]
+                self.assertEqual(runs, [
+                    [*launcher, *(arg.format(mode) for arg in args), "--mock_llm"]
+                    for mode in ("framework", "demo")
+                ])
+                guide = Path(__file__).resolve().parents[1] / "frameworks" / framework / "sdk" / "README.md"
+                self.assertIn(f"](../../../sdks/{sdk}/", guide.read_text(encoding="utf-8"))

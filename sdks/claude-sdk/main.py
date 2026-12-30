@@ -1,6 +1,6 @@
 """从这里看一次提问怎样变成 Claude Agent SDK 的消息流。
 
-运行 uv run python main.py 观察真实问答，追加 --check 可单独验证工具。
+运行 uv run python main.py 观察真实问答，追加 --mock_llm 可离线验证配置与工具。
 """
 
 import argparse
@@ -82,9 +82,9 @@ async def check_tools() -> None:
 async def main() -> None:
     parser = argparse.ArgumentParser(description="Claude Agent SDK 订单助手（DeepSeek Messages API）")
     parser.add_argument("prompt", nargs="*", help="自然语言问题；不传则查询两笔演示订单")
-    parser.add_argument("--check", action="store_true", help="通过内存 MCP 检查本地工具，不需要 Key、不调用模型")
+    parser.add_argument("--mock_llm", action="store_true", help="仅验证配置和内存 MCP 工具，跳过 Claude Code 和模型调用，无需 API Key")
     args = parser.parse_args()
-    if args.check:
+    if args.mock_llm:
         await check_tools()
         return
 

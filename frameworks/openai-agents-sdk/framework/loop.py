@@ -4,8 +4,7 @@ from agents import FunctionTool, ItemHelpers, Model, ModelTracing
 from agents.tool_context import ToolContext
 
 from shared.orders import SCENARIO
-
-from .components import model_settings
+from shared.openai_agents_v0.components import model_settings
 
 
 class CallLimitExceeded(RuntimeError):

@@ -1,6 +1,6 @@
 # DeepSeek 的三种模型协议
 
-[八个订单助手](../README.md)用的是同一个模型服务。DeepSeek 怎样要求查单，程序又怎样把查询结果交给它，取决于双方使用的模型协议。[MCP](./tools.md#为什么有的示例要用-mcp) 管的是另一段通信，即运行时怎样找到并调用订单工具。
+[这些订单助手](../README.md)用的是同一个模型服务。DeepSeek 怎样要求查单，程序又怎样把查询结果交给它，取决于双方使用的模型协议。[MCP](./tools.md#为什么有的示例要用-mcp) 管的是另一段通信，即运行时怎样找到并调用订单工具。
 
 ## 请求发到哪里
 
@@ -8,13 +8,13 @@
 
 | 协议 | 示例 | 官方请求路径 |
 | --- | --- | --- |
-| [OpenAI Chat Completions](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/) | OpenAI Agents SDK v0、Google ADK、Eino、AgentScope | `/chat/completions` |
+| [OpenAI Chat Completions](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/) | OpenAI Agents SDK v0、Google ADK、Eino、AgentScope、Pi 的四种接法 | `/chat/completions` |
 | [Anthropic Messages](https://api-docs.deepseek.com/zh-cn/guides/anthropic_api/) | Claude Agent SDK、DeepSeek Harness SDK | `/anthropic/v1/messages` |
 | [OpenAI Responses](https://api-docs.deepseek.com/zh-cn/guides/responses_api/) | Codex SDK、OpenAI Agents SDK v1 Alpha | `/responses` |
 
 Claude Code 和 DeepSeek Harness 的客户端都会在基址后追加 `/v1/messages`，因此示例先把 `https://api.deepseek.com/anthropic` 传给它们。
 
-如果使用自建网关，网关需要支持相应协议。Chat Completions 和 Responses 保留网关前缀，Messages 将末尾的 `/v1` 换为 `/anthropic`，或在根地址后追加 `/anthropic`。只支持 Chat Completions 的网关无法覆盖全部示例。配置逻辑见 [Python 公共配置](../shared/deepseek_config.py) 和 [Go 配置](../frameworks/eino/internal/deepseek/config.go)。
+如果使用自建网关，网关需要支持相应协议。Chat Completions 和 Responses 保留网关前缀，Messages 将末尾的 `/v1` 换为 `/anthropic`，或在根地址后追加 `/anthropic`。只支持 Chat Completions 的网关无法覆盖全部示例。配置逻辑见 [Python 公共配置](../shared/deepseek_config.py)、[Go 配置](../shared/eino/deepseek/config.go)和 [TypeScript 配置](../shared/pi/deepseek.mts)。
 
 ## 用一笔订单对比三种协议
 
@@ -108,20 +108,23 @@ Claude Code 和 DeepSeek Harness 的客户端都会在基址后追加 `/v1/messa
 
 ## 各示例为什么选用这些协议
 
-四个框架在应用代码中选择模型适配器。每个框架的三条路径使用同一种模型协议，区别在于谁推进循环、谁对业务方提供接口。顶层 `sdks/` 的四个示例沿用各自运行时的模型接口。
+五个框架的手写循环、自封装 SDK 和[原生 SDK](../sdks/README.md#把框架当-sdk-用)使用相同的模型适配器。换掉负责推进循环的代码，发给 DeepSeek 的协议仍然一样。其余六个项目沿用各自运行时的模型接口。
 
 | 示例 | 模型协议 | 选择原因与代码 |
 | --- | --- | --- |
-| [OpenAI Agents SDK v0](../frameworks/openai-agents-sdk/README.md) | Chat Completions | [OpenAIChatCompletionsModel](../frameworks/openai-agents-sdk/framework/components.py) 将 SDK 内部消息转换为 DeepSeek 兼容的请求。 |
-| [Google ADK](../frameworks/google-adk/README.md) | Chat Completions | [OpenAILlm](../frameworks/google-adk/framework/loop.py) 转换 ADK 的消息和工具定义，[客户端](../frameworks/google-adk/framework/model.py) 补充 DeepSeek 参数。 |
-| [CloudWeGo Eino ADK](../frameworks/eino/README.md) | Chat Completions | [openai.NewChatModel](../frameworks/eino/internal/deepseek/model.go) 把 DeepSeek 的兼容接口接到 Eino 的聊天模型接口上。 |
-| [AgentScope 2.x](../frameworks/agentscope/README.md) | Chat Completions | [DeepSeekChatModel](../frameworks/agentscope/framework/components.py) 转换消息并处理 DeepSeek 的思考模式参数。 |
+| [OpenAI Agents SDK v0](../frameworks/openai-agents-sdk/README.md) 和 [Runner](../sdks/openai-agents-sdk-v0/) | Chat Completions | [OpenAIChatCompletionsModel](../shared/openai_agents_v0/components.py) 将 SDK 内部消息转换为 DeepSeek 兼容的请求。 |
+| [Google ADK](../frameworks/google-adk/README.md) 和 [Runner](../sdks/google-adk/) | Chat Completions | [OpenAILlm](../frameworks/google-adk/framework/loop.py) 转换 ADK 的消息和工具定义，[客户端](../shared/google_adk/model.py) 补充 DeepSeek 参数。 |
+| [Eino](../frameworks/eino/README.md) 和 [Eino ADK](../sdks/eino/) | Chat Completions | [openai.NewChatModel](../shared/eino/deepseek/model.go) 把 DeepSeek 的兼容接口接到 Eino 的聊天模型接口上。 |
+| [AgentScope 2.x](../frameworks/agentscope/README.md) 和 [Agent.reply](../sdks/agentscope/) | Chat Completions | [DeepSeekChatModel](../shared/agentscope/components.py) 转换消息并处理 DeepSeek 的思考模式参数。 |
+| [Pi Framework](../frameworks/pi/framework/loop.ts) 和 [Pi Agent Core](../sdks/pi-agent-core/agent.ts) | Chat Completions | 两个项目都注册 `deepseekProvider()`，用[同一段代码](../shared/pi/components.mts)配置模型和网关。 |
+| [Pi 内嵌 Runtime](../sdks/pi-embed-runtime/agent.ts) | Chat Completions | 在 `ModelRuntime` 中选择 DeepSeek 模型，交给 `AgentSession` 使用。本地函数的结果由 Agent Core 回填。 |
+| [Pi RPC](../sdks/pi-rpc/README.md) | Chat Completions | [模型配置](../sdks/pi-rpc/agent.py)指定 `openai-completions`。Pi 把 MCP 结果转成带 `tool_call_id` 的 `tool` 消息，发出下一次请求。 |
 | [Claude Agent SDK](../sdks/claude-sdk/README.md) | Messages | Claude Code 按 Messages 格式收发请求。示例设置子进程的 [`ANTHROPIC_BASE_URL`](../sdks/claude-sdk/agent.py#L26)，接入 [DeepSeek 的 Claude Code 兼容端点](https://api-docs.deepseek.com/zh-cn/quick_start/agent_integrations/claude_code/)。 |
 | [DeepSeek Harness SDK](../sdks/deepseek-harness-sdk/README.md) | Messages | Python SDK 启动 `dsh` 并选择 [`deepseek-official`](../sdks/deepseek-harness-sdk/agent.py#L84)。这个适配器只实现了 Messages，原因见下节。 |
 | [OpenAI Agents SDK v1 Alpha](../sdks/openai-agents-sdk-v1/README.md) | Responses | [ResponsesProvider](../sdks/openai-agents-sdk-v1/agent.py) 指向 DeepSeek。内嵌的 Codex Core 按调用 ID 回填函数结果。 |
 | [Codex SDK](../sdks/codex-sdk/README.md) | Responses | Codex 按 Responses 事件流处理模型输出和工具调用。示例为 DeepSeek 配置 [`wire_api="responses"`](../sdks/codex-sdk/agent.py#L56)，让 app-server 直接使用该接口。 |
 
-四个框架示例显式使用 DeepSeek 的[非思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)，多轮工具调用时无需额外回传 `reasoning_content`。四个 SDK 由各自的运行时处理这些细节。
+五个框架及其原生 SDK、内嵌 Pi 和 Pi RPC 都使用 DeepSeek 的[非思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)，多轮工具调用时无需额外回传 `reasoning_content`。其余示例由各自的运行时处理这些细节。
 
 ### 为什么 DeepSeek Harness 的官方适配器只用 Messages
 

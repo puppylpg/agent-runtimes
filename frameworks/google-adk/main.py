@@ -1,7 +1,10 @@
-"""兼容原来的 python main.py 命令和 IDE 启动配置。"""
+"""保留旧命令 python main.py，SDK 实现在 sdks/google-adk/。"""
 
-from sdk.main import main
+import os
+from pathlib import Path
+import sys
 
 
 if __name__ == "__main__":
-    main()
+    entry = Path(__file__).resolve().parents[2] / "sdks" / "google-adk" / "main.py"
+    os.execv(sys.executable, [sys.executable, str(entry), *sys.argv[1:]])

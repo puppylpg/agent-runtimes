@@ -1,6 +1,10 @@
-"""兼容原来的 python main.py 和 OpenIDEA 调试配置。"""
+"""保留旧命令 python main.py，SDK 实现在 sdks/openai-agents-sdk-v0/。"""
 
-from sdk.main import main
+import os
+from pathlib import Path
+import sys
+
 
 if __name__ == "__main__":
-    main()
+    entry = Path(__file__).resolve().parents[2] / "sdks" / "openai-agents-sdk-v0" / "main.py"
+    os.execv(sys.executable, [sys.executable, str(entry), *sys.argv[1:]])

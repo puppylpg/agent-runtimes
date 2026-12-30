@@ -12,8 +12,8 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"github.com/puppylpg/agent-runtimes/frameworks/eino/framework/loop"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/deepseek"
-	"github.com/puppylpg/agent-runtimes/frameworks/eino/internal/orderdemo"
+	"github.com/puppylpg/agent-runtimes/shared/eino/deepseek"
+	"github.com/puppylpg/agent-runtimes/shared/eino/orderdemo"
 )
 
 // Config 由业务应用提供。库通过参数获取模型配置和共享数据目录。

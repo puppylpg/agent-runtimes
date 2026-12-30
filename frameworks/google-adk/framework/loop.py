@@ -12,8 +12,7 @@ from google.adk.tools import FunctionTool, ToolContext
 from google.genai import types
 
 from shared.orders import SCENARIO, get_order
-
-from .model import DeepSeekClient, require_complete
+from shared.google_adk.model import DeepSeekClient, require_complete
 
 
 class CallLimitExceeded(RuntimeError):

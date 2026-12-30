@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from framework.components import DeepSeekClient, create_model, order_tool
+from shared.openai_agents_v0.components import DeepSeekClient, create_model, order_tool
 from framework.loop import CallLimitExceeded, run_loop
 
 from .models import OrderAgentConfig, OrderAgentError, OrderLookup, OrderRequest, OrderResult
