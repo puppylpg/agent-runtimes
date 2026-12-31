@@ -1,0 +1,19 @@
+sdks/claude-sdk/README.md
+  s_c60d8d87142496::t_21f87126de4b22 17-87,90-91,98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "e7ab9dcb1a7e556aaeebf74488e1f3a70e76f566",
+  "prompts": {},
+  "sessions": {
+    "s_c60d8d87142496": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c79d-9bc2-7a23-b2ea-7ec7127c0406",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "puppylpg <shininglhb@163.com>"
+    }
+  }
+}
